@@ -336,6 +336,18 @@ func (p *Parser) commonMarkTableStart(data []byte) bool {
 	return size > 0
 }
 
+// commonMarkTableInterrupts reports whether a table that starts at data ends
+// the paragraph before it. A table without a header, which starts with the
+// delimiter row, does not: that row follows a header with a different number
+// of cells or is just text.
+func (p *Parser) commonMarkTableInterrupts(data []byte) bool {
+	line, _ := commonMarkLine(data)
+	if bytes.IndexByte(line, '-') >= 0 && len(bytes.Trim(line, "-:| ")) == 0 {
+		return false
+	}
+	return p.commonMarkTableStart(data)
+}
+
 func (p *Parser) commonMarkTable(data []byte) int {
 	if !p.commonMarkTableStart(data) {
 		return 0
@@ -431,7 +443,7 @@ func (p *Parser) commonMarkParagraph(data []byte) int {
 				p.commonMarkAddHeading(level, bytes.Trim(content, " \t\n"))
 				return i + end
 			}
-			if commonMarkInterrupts(line) || p.commonMarkTableStart(data[i:]) {
+			if commonMarkInterrupts(line) || p.commonMarkTableInterrupts(data[i:]) {
 				break
 			}
 		}

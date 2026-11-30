@@ -70,6 +70,61 @@ func TestTablePipeOnlyRows(t *testing.T) {
 	}
 }
 
+func TestCommonMarkTableIndentedHeader(t *testing.T) {
+	want := "<table>\n<thead>\n<tr>\n<th>a</th>\n<th>b</th>\n</tr>\n</thead>\n\n" +
+		"<tbody>\n<tr>\n<td>x</td>\n<td>y</td>\n</tr>\n</tbody>\n</table>\n"
+	tests := []struct{ prefix, input, want string }{
+		{"", "  |a|b|\n  |---|---|\n  |x|y|\n", want},
+		{"", "|a|b|\n |---|---|\n|x|y|\n", want},
+		{"", "|a|b|\n   |---|---|\n|x|y|\n", want},
+		{"", "   |a|b|\n|---|---|\n|x|y|\n", want},
+		{"", "  a|b\n  ---|---\n  x|y\n", want},
+		// also when it interrupts a paragraph
+		{"<p>text</p>\n\n", "text\n  |a|b|\n  |---|---|\n  |x|y|\n", want},
+		// 4 spaces are too many
+		{"", "|a|b|\n    |---|---|\n|x|y|\n", "<p>|a|b|\n|---|---|\n|x|y|</p>\n"},
+		// nothing after the indentation
+		{"", "|a|b|\n  ", "<p>|a|b|</p>\n"},
+	}
+	for _, test := range tests {
+		want := test.prefix + test.want
+		if got := commonMarkExtHTML(test.input, parser.Tables); got != want {
+			t.Errorf("%q\nwant:\n%s\ngot:\n%s", test.input, want, got)
+		}
+	}
+}
+
+func TestCommonMarkTableColumnMismatch(t *testing.T) {
+	tests := []string{
+		"|a||b|\n|---|---|\n|x|y|\n",
+		"||a|b|\n|---|---|\n|x|y|\n",
+		"|a|b|\n|---|---|---|\n|x|y|\n",
+		"|a|b|\n|---|\n|x|y|\n",
+		"|a|b|\n|---||---|\n|x|y|\n",
+		"a|b|c\n---|---\nx|y\n",
+		"|a||b|\n|:--|:-:|\n|x|y|\n",
+		"text\n|---|---|\n|x|y|\n",
+	}
+	for _, input := range tests {
+		want := "<p>" + strings.TrimSuffix(input, "\n") + "</p>\n"
+		if got := commonMarkExtHTML(input, parser.Tables); got != want {
+			t.Errorf("%q\nwant:\n%s\ngot:\n%s", input, want, got)
+		}
+	}
+
+	// a table without a header that doesn't follow a paragraph line
+	headerless := "<table>\n<tbody>\n<tr>\n<td>x</td>\n<td>y</td>\n</tr>\n</tbody>\n</table>\n"
+	for _, test := range []struct{ input, want string }{
+		{"|---|---|\n|x|y|\n", headerless},
+		{"text\n\n|---|---|\n|x|y|\n", "<p>text</p>\n\n" + headerless},
+		{"# h\n|---|---|\n|x|y|\n", "<h1>h</h1>\n\n" + headerless},
+	} {
+		if got := commonMarkExtHTML(test.input, parser.Tables); got != test.want {
+			t.Errorf("%q\nwant:\n%s\ngot:\n%s", test.input, test.want, got)
+		}
+	}
+}
+
 func TestCommonMarkExtensions(t *testing.T) {
 	all := parser.CommonMarkExtensions
 	tests := []struct {
