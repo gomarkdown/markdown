@@ -756,7 +756,9 @@ func (r *Renderer) prefixedBlock(w io.Writer, node ast.Node, entering bool, pref
 	return ast.SkipChildren
 }
 
-func (r *Renderer) tableRow(w io.Writer, row ast.Node) {
+// tableRow writes a row. With escapeDashes, a cell that is also a cell of a
+// delimiter row is escaped.
+func (r *Renderer) tableRow(w io.Writer, row ast.Node, escapeDashes bool) {
 	r.outs(w, "|")
 	for _, child := range row.GetChildren() {
 		cell, ok := child.(*ast.TableCell)
@@ -767,6 +769,9 @@ func (r *Renderer) tableRow(w io.Writer, row ast.Node) {
 		r.inTableCell = true
 		content := bytes.ReplaceAll(r.renderBlocks(cell, true), []byte("\n"), []byte(" "))
 		r.inTableCell = wasInCell
+		if escapeDashes && len(bytes.Trim(content, ":-")) == 0 {
+			content = bytes.Replace(content, []byte("-"), []byte(`\-`), 1)
+		}
 		r.outs(w, " ")
 		r.out(w, content)
 		r.outs(w, " |")
@@ -821,18 +826,24 @@ func (r *Renderer) table(w io.Writer, node *ast.Table, entering bool) ast.WalkSt
 		r.outs(w, "\n")
 	}
 	wroteDelimiter := false
+	// the next row follows the delimiter row of a table without a header,
+	// where another delimiter row would make the first one a header
+	afterDelimiter := false
 	for _, section := range node.GetChildren() {
 		_, isHeader := section.(*ast.TableHeader)
 		if !isHeader && !wroteDelimiter {
 			writeDelimiter()
 			wroteDelimiter = true
+			afterDelimiter = true
 		}
 		if _, isFooter := section.(*ast.TableFooter); isFooter {
 			// the parser allows no spaces in this line and needs at least one |
 			r.outs(w, strings.Repeat("===|", len(aligns))+"\n")
+			afterDelimiter = false
 		}
 		for _, row := range section.GetChildren() {
-			r.tableRow(w, row)
+			r.tableRow(w, row, afterDelimiter)
+			afterDelimiter = false
 		}
 		if isHeader {
 			writeDelimiter()

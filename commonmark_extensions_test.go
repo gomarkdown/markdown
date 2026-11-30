@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/gomarkdown/markdown/ast"
+	"github.com/gomarkdown/markdown/md"
 	"github.com/gomarkdown/markdown/parser"
 )
 
@@ -121,6 +122,49 @@ func TestCommonMarkTableColumnMismatch(t *testing.T) {
 	} {
 		if got := commonMarkExtHTML(test.input, parser.Tables); got != test.want {
 			t.Errorf("%q\nwant:\n%s\ngot:\n%s", test.input, test.want, got)
+		}
+	}
+}
+
+func TestCommonMarkTableDashHeader(t *testing.T) {
+	dashes := "<table>\n<thead>\n<tr>\n<th>-</th>\n<th>-</th>\n</tr>\n</thead>\n\n<tbody>\n</tbody>\n</table>\n"
+	longer := strings.Replace(dashes, "<tbody>\n", "<tbody>\n<tr>\n<td>x</td>\n<td>y</td>\n</tr>\n", 1)
+	tests := []struct{ input, want string }{
+		{"| - | - |\n|---|---|\n", dashes},
+		{"text\n| - | - |\n|---|---|\n", "<p>text</p>\n\n" + dashes},
+		{"text\n| - | - |\n  |---|---|\n| x | y |\n", "<p>text</p>\n\n" + longer},
+		{"text\n|-|-|\n|---|\n", "<p>text\n|-|-|\n|---|</p>\n"},
+		// a header row with a different number of columns is a delimiter row
+		{"|-|\n|-|-|\n", "<table>\n<tbody>\n<tr>\n<td>-</td>\n</tr>\n</tbody>\n</table>\n"},
+	}
+	for _, test := range tests {
+		if got := commonMarkExtHTML(test.input, parser.Tables); got != test.want {
+			t.Errorf("%q\nwant:\n%s\ngot:\n%s", test.input, test.want, got)
+		}
+	}
+
+	// the legacy parser always reads it as a table without a header
+	legacy := string(ToHTML([]byte("|-|-|\n|-|-|\n"), parser.NewWithExtensions(parser.Tables), nil))
+	if want := "<table>\n<tbody>\n<tr>\n<td>-</td>\n<td>-</td>\n</tr>\n</tbody>\n</table>\n"; legacy != want {
+		t.Errorf("legacy\nwant:\n%s\ngot:\n%s", want, legacy)
+	}
+}
+
+func TestCommonMarkTableDashesRoundTrip(t *testing.T) {
+	tests := []string{
+		"|---|---|\n|\\---|---|\n|x|y|\n",
+		"|---|---|\n|\\:--|:-:|\n|---|---|\n",
+		"|---|\n|\\---|\n",
+		"|---|---|\n|===|===|\n|---|---|\n",
+		"|---|---|\n|---|---|\n|---|---|\n",
+		"|a|b|\n|---|---|\n|---|---|\n",
+	}
+	for _, input := range tests {
+		doc := parser.NewCommonMarkWithExtensions(parser.Tables).Parse([]byte(input))
+		output := string(Render(doc, md.NewRenderer()))
+		want := commonMarkExtHTML(input, parser.Tables)
+		if got := commonMarkExtHTML(output, parser.Tables); got != want {
+			t.Errorf("%q rendered as %q\nwant:\n%s\ngot:\n%s", input, output, want, got)
 		}
 	}
 }

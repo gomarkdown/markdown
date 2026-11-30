@@ -155,8 +155,23 @@ func (p *Parser) tableFooter(data []byte) bool {
 	return true
 }
 
-// tableHeaders parses the header. If recognized it will also add a table.
+// tableHeader parses the header. If recognized it will also add a table.
 func (p *Parser) tableHeader(data []byte, doRender bool) (size int, columns []ast.CellAlignFlags, table ast.Node) {
+	header, size, columns := p.tableStart(data)
+	if size > 0 && doRender {
+		table = &ast.Table{}
+		p.AddBlock(table)
+		if header != nil {
+			p.AddBlock(&ast.TableHeader{})
+			p.tableRow(header, columns, true)
+		}
+	}
+	return size, columns, table
+}
+
+// tableStart scans the header and the delimiter row of a table. size is 0 if
+// there is no table. header is nil if the table starts with the delimiter row.
+func (p *Parser) tableStart(data []byte) (header []byte, size int, columns []ast.CellAlignFlags) {
 	i := 0
 	colCount := 1
 	headerIsUnderline := true
@@ -190,7 +205,7 @@ func (p *Parser) tableHeader(data []byte, doRender bool) (size int, columns []as
 
 	// include the newline in the data sent to tableRow
 	j := textutil.SkipCharN(data, i, '\n', 1)
-	header := data[:j]
+	header = data[:j]
 
 	// column count ignores pipes at beginning or end of line
 	if data[0] == '|' {
@@ -204,18 +219,30 @@ func (p *Parser) tableHeader(data []byte, doRender bool) (size int, columns []as
 	// if the header looks like an underline, then we omit the header
 	// and parse the first line again as underline
 	if headerIsUnderline && !headerIsWithEmptyFields {
+		// GFM has no tables without a header, so in CommonMark mode it's
+		// the header if a delimiter row follows.
+		if p.Opts.Flags&CommonMark != 0 {
+			if size, columns = p.tableDelimiter(data, i+1, colCount); size > 0 {
+				return header, size, columns
+			}
+		}
 		header = nil
 		i = 0
 	} else {
 		i++ // move past newline
 	}
 
-	columns = make([]ast.CellAlignFlags, colCount)
+	size, columns = p.tableDelimiter(data, i, colCount)
+	return header, size, columns
+}
 
-	// move on to the header underline
+// tableDelimiter parses the delimiter row at data[i:], which must have
+// colCount columns. size is the index after it, or 0 if there is none.
+func (p *Parser) tableDelimiter(data []byte, i, colCount int) (size int, columns []ast.CellAlignFlags) {
 	if i >= len(data) {
 		return
 	}
+	columns = make([]ast.CellAlignFlags, colCount)
 
 	// In CommonMark mode the pipe can be indented up to 3 spaces.
 	pipe := i
@@ -284,14 +311,6 @@ func (p *Parser) tableHeader(data []byte, doRender bool) (size int, columns []as
 		return
 	}
 
-	if doRender {
-		table = &ast.Table{}
-		p.AddBlock(table)
-		if header != nil {
-			p.AddBlock(&ast.TableHeader{})
-			p.tableRow(header, columns, true)
-		}
-	}
 	size = textutil.SkipCharN(data, i, '\n', 1)
 	return
 }
