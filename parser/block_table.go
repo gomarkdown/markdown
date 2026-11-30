@@ -217,8 +217,13 @@ func (p *Parser) tableHeader(data []byte, doRender bool) (size int, columns []as
 		return
 	}
 
-	if data[i] == '|' && !isEscape(data, i) {
-		i++
+	// In CommonMark mode the pipe can be indented up to 3 spaces.
+	pipe := i
+	if p.Opts.Flags&CommonMark != 0 {
+		pipe = textutil.SkipCharN(data, i, ' ', 3)
+	}
+	if textutil.ByteAt(data, pipe, '|') && !isEscape(data, pipe) {
+		i = pipe + 1
 	}
 	i = textutil.SkipChar(data, i, ' ')
 
