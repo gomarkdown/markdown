@@ -13,6 +13,25 @@ func commonMarkExtHTML(input string, extensions parser.Extensions) string {
 	return string(ToHTML([]byte(input), parser.NewCommonMarkWithExtensions(extensions), nil))
 }
 
+func TestCommonMarkTableEmptyCells(t *testing.T) {
+	input := "||second|third|\n|---|---|---|\n|first||third|\n|first|second||\n  ||second|third|\n"
+	want := "<table>\n<thead>\n<tr>\n<th></th>\n<th>second</th>\n<th>third</th>\n</tr>\n</thead>\n\n" +
+		"<tbody>\n<tr>\n<td>first</td>\n<td></td>\n<td>third</td>\n</tr>\n\n" +
+		"<tr>\n<td>first</td>\n<td>second</td>\n<td></td>\n</tr>\n\n" +
+		"<tr>\n<td></td>\n<td>second</td>\n<td>third</td>\n</tr>\n</tbody>\n</table>\n"
+	if got := commonMarkExtHTML(input, parser.Tables); got != want {
+		t.Errorf("want:\n%s\ngot:\n%s", want, got)
+	}
+}
+
+func TestLegacyTableRetainsColspan(t *testing.T) {
+	input := "|one|two|three|\n|---|---|---|\n|wide||last|\n"
+	legacy := parser.NewWithExtensions(parser.Tables)
+	if got := string(ToHTML([]byte(input), legacy, nil)); !strings.Contains(got, `<td colspan="2">wide</td>`) {
+		t.Errorf("expected the legacy colspan, got:\n%s", got)
+	}
+}
+
 func TestCommonMarkExtensions(t *testing.T) {
 	all := parser.CommonMarkExtensions
 	tests := []struct {

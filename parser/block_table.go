@@ -49,7 +49,13 @@ func (p *Parser) tableRow(data []byte, columns []ast.CellAlignFlags, header bool
 	p.AddBlock(&ast.TableRow{})
 	col := 0
 
-	i := textutil.SkipChar(data, 0, '|')
+	commonMark := p.Opts.Flags&CommonMark != 0
+	i := 0
+	if commonMark {
+		i = textutil.SkipCharN(data, skipHSpace(data, 0), '|', 1)
+	} else {
+		i = textutil.SkipChar(data, 0, '|')
+	}
 
 	n := len(data)
 	colspans := 0 // keep track of total colspan in this row.
@@ -68,10 +74,13 @@ func (p *Parser) tableRow(data []byte, columns []ast.CellAlignFlags, header bool
 
 		cellEnd := i
 
-		// skip the end-of-cell marker, possibly taking us past end of buffer
-		// each _extra_ | means a colspan
+		// In CommonMark mode each pipe separates cells. The legacy syntax
+		// treats extra pipes as a colspan.
 		for textutil.ByteAt(data, i, '|') && !isEscape(data, i) {
 			i++
+			if commonMark {
+				break
+			}
 			colspan++
 		}
 		// only colspan > 1 makes sense.
