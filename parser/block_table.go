@@ -124,9 +124,11 @@ func (p *Parser) tableRow(data []byte, columns []ast.CellAlignFlags, header bool
 	// silently ignore rows with too many cells
 }
 
-// tableFooter parses the (optional) table footer.
+// tableFooter parses the (optional) table footer. A line of only pipes is not
+// a footer but a row of empty cells.
 func (p *Parser) tableFooter(data []byte) bool {
 	colCount := 1
+	hasEquals := false
 
 	// ignore up to 3 spaces
 	n := len(data)
@@ -140,10 +142,11 @@ func (p *Parser) tableFooter(data []byte) bool {
 		if data[i] != '=' {
 			return false
 		}
+		hasEquals = true
 	}
 
 	// doesn't look like a table footer
-	if colCount == 1 {
+	if colCount == 1 || !hasEquals {
 		return false
 	}
 

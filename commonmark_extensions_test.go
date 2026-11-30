@@ -32,6 +32,44 @@ func TestLegacyTableRetainsColspan(t *testing.T) {
 	}
 }
 
+func TestTablePipeOnlyRows(t *testing.T) {
+	const head = "<table>\n<thead>\n<tr>\n<th>a</th>\n<th>b</th>\n</tr>\n</thead>\n\n<tbody>\n"
+	const empty = "<tr>\n<td></td>\n<td></td>\n</tr>\n"
+	const xy = "<tr>\n<td>x</td>\n<td>y</td>\n</tr>\n"
+	const end = "</tbody>\n</table>\n"
+	const foot = "</tbody>\n\n<tfoot>\n"
+	const footEnd = "</tfoot>\n</table>\n"
+	tests := []struct{ rows, want string }{
+		{"|\n", empty + end},
+		{"||\n", empty + end},
+		{"|||", empty + end},
+		{"  |||\n", empty + end},
+		{"||||\n", empty + end},
+		// rows after it stay in the body
+		{"|||\n|x|y|\n", empty + "\n" + xy + end},
+		{"|x|y|\n||\n|||\n", xy + "\n" + empty + "\n" + empty + end},
+		// a footer needs a '=', and can have an empty row
+		{"|x|y|\n|===|===|\n|||\n", xy + foot + empty + footEnd},
+		{"|x|y|\n=|\n|x|y|\n", xy + foot + xy + footEnd},
+		{"|x|y|\n||=\n|x|y|\n", xy + foot + xy + footEnd},
+	}
+	for _, test := range tests {
+		input := "|a|b|\n|---|---|\n" + test.rows
+		want := head + test.want
+		if got := commonMarkExtHTML(input, parser.Tables); got != want {
+			t.Errorf("CommonMark %q\nwant:\n%s\ngot:\n%s", input, want, got)
+		}
+		// the legacy parser reads pipes after indentation as a colspan
+		if strings.HasPrefix(test.rows, " ") {
+			continue
+		}
+		legacy := parser.NewWithExtensions(parser.Tables)
+		if got := string(ToHTML([]byte(input), legacy, nil)); got != want {
+			t.Errorf("legacy %q\nwant:\n%s\ngot:\n%s", input, want, got)
+		}
+	}
+}
+
 func TestCommonMarkExtensions(t *testing.T) {
 	all := parser.CommonMarkExtensions
 	tests := []struct {
