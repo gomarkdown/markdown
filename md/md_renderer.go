@@ -105,6 +105,24 @@ func onEnter(entering bool, write func()) ast.WalkStatus {
 // strong instead of strong around emphasis. Other nesting parses as intended
 // with *, which unlike _ also works inside a word.
 func emphasisChar(node ast.Node) string {
+	base := baseEmphasisChar(node)
+	// A directly adjacent emphasis or strong sibling rendered with the same
+	// delimiter would glue into one span: *a**b* reparses as <em>a**b</em>
+	// rather than <em>a</em><em>b</em>. Switching to the other delimiter keeps
+	// them apart without inserting visible text: *a*_b_.
+	switch prev := prevVisibleSibling(node).(type) {
+	case *ast.Emph, *ast.Strong:
+		if emphasisChar(prev) == base {
+			if base == "*" {
+				return "_"
+			}
+			return "*"
+		}
+	}
+	return base
+}
+
+func baseEmphasisChar(node ast.Node) string {
 	if _, ok := node.(*ast.Emph); !ok {
 		return "*"
 	}
@@ -126,6 +144,18 @@ func emphasisChar(node ast.Node) string {
 		return "_"
 	}
 	return "*"
+}
+
+// prevVisibleSibling returns the node's previous sibling, skipping empty text
+// nodes that render to nothing, or nil when there is none.
+func prevVisibleSibling(node ast.Node) ast.Node {
+	for prev := ast.GetPrevNode(node); prev != nil; prev = ast.GetPrevNode(prev) {
+		if text, ok := prev.(*ast.Text); ok && len(text.Literal) == 0 {
+			continue
+		}
+		return prev
+	}
+	return nil
 }
 
 // markdownAttribute writes an attribute list the parser accepts: {#id .class key="value"}.
