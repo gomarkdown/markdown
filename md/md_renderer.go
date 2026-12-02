@@ -6,6 +6,8 @@ import (
 	"io"
 	"sort"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/gomarkdown/markdown/ast"
 	"github.com/gomarkdown/markdown/internal/matter"
@@ -27,6 +29,8 @@ type Renderer struct {
 
 	linkcache    map[string]bool   // cache for link definitions to write in the footer, if renderLinksInFooter is set
 	footerLabels map[string]string // normalized labels in use and what they refer to, if renderLinksInFooter is set
+
+	emphasisChars map[ast.Node]string // delimiters chosen for emphasis nodes, by emphasisChar
 }
 
 const listIndentSize = 4
@@ -99,12 +103,54 @@ func onEnter(entering bool, write func()) ast.WalkStatus {
 	return ast.SkipChildren
 }
 
-// emphasisChar returns the delimiter character of an emphasis node. It's *
-// except for Emph that is all the content of other emphasis: **foo** would be
-// strong instead of emphasis in emphasis, and ***foo*** is emphasis around
-// strong instead of strong around emphasis. Other nesting parses as intended
-// with *, which unlike _ also works inside a word.
-func emphasisChar(node ast.Node) string {
+// emphasisChar returns the delimiter character of an emphasis or strong node.
+// It's * except in two cases:
+//
+//   - Emph that is all the content of other emphasis: **foo** would be strong
+//     instead of emphasis in emphasis, and ***foo*** is emphasis around strong
+//     instead of strong around emphasis.
+//   - Emphasis or strong siblings with no text between them: *a**b* would glue
+//     into a single <em>a**b</em>, so the delimiters alternate: *a*_b_.
+//
+// Otherwise * is preferred because, unlike _, it also works inside a word.
+// The result is cached so a run of adjacent siblings is resolved only once.
+func (r *Renderer) emphasisChar(node ast.Node) string {
+	if c, ok := r.emphasisChars[node]; ok {
+		return c
+	}
+	if r.emphasisChars == nil {
+		r.emphasisChars = map[ast.Node]string{}
+	}
+	run := emphasisRun(node)
+	if len(run) == 1 {
+		c := r.nestedEmphasisChar(node)
+		r.emphasisChars[node] = c
+		return c
+	}
+	// Alternate starting with *, so that with an odd number of nodes both
+	// ends are * and work next to any text. With an even number one end gets
+	// _, which can't open after or close before a letter or digit: put it at
+	// the start when a word follows the run. When a word is on both sides
+	// alternation can't help, so keep * everywhere, which still parses as
+	// separate spans when the rule of 3 splits them, as in x*a***b**y.
+	delims := [2]string{"*", "_"}
+	if len(run)%2 == 0 && wordAround(run[len(run)-1], false) {
+		if wordAround(run[0], true) {
+			delims[1] = "*"
+		} else {
+			delims = [2]string{"_", "*"}
+		}
+	}
+	for i, n := range run {
+		r.emphasisChars[n] = delims[i%2]
+	}
+	return r.emphasisChars[node]
+}
+
+// nestedEmphasisChar is the delimiter of an emphasis node with no adjacent
+// emphasis siblings: _ for Emph that is all the content of emphasis written
+// with *, so they don't merge.
+func (r *Renderer) nestedEmphasisChar(node ast.Node) string {
 	if _, ok := node.(*ast.Emph); !ok {
 		return "*"
 	}
@@ -122,10 +168,63 @@ func emphasisChar(node ast.Node) string {
 			return "*"
 		}
 	}
-	if emphasisChar(parent) == "*" {
+	if r.emphasisChar(parent) == "*" {
 		return "_"
 	}
 	return "*"
+}
+
+func isEmphasis(node ast.Node) bool {
+	switch node.(type) {
+	case *ast.Emph, *ast.Strong:
+		return true
+	}
+	return false
+}
+
+// emphasisRun returns the emphasis and strong siblings around node, including
+// it, that have nothing visible between them, in document order.
+func emphasisRun(node ast.Node) []ast.Node {
+	first := node
+	for prev := visibleSibling(first, true); isEmphasis(prev); prev = visibleSibling(prev, true) {
+		first = prev
+	}
+	run := []ast.Node{first}
+	for next := visibleSibling(first, false); isEmphasis(next); next = visibleSibling(next, false) {
+		run = append(run, next)
+	}
+	return run
+}
+
+// visibleSibling returns the node's previous (or next) sibling, skipping
+// empty text nodes that render to nothing, or nil when there is none.
+func visibleSibling(node ast.Node, prev bool) ast.Node {
+	for {
+		if prev {
+			node = ast.GetPrevNode(node)
+		} else {
+			node = ast.GetNextNode(node)
+		}
+		if text, ok := node.(*ast.Text); !ok || len(text.Literal) > 0 {
+			return node
+		}
+	}
+}
+
+// wordAround reports whether the text right before (or after) node ends (or
+// starts) with a letter or digit, which _ can't be next to.
+func wordAround(node ast.Node, before bool) bool {
+	text, ok := visibleSibling(node, before).(*ast.Text)
+	if !ok {
+		return false
+	}
+	var c rune
+	if before {
+		c, _ = utf8.DecodeLastRune(text.Literal)
+	} else {
+		c, _ = utf8.DecodeRune(text.Literal)
+	}
+	return unicode.IsLetter(c) || unicode.IsDigit(c)
 }
 
 // markdownAttribute writes an attribute list the parser accepts: {#id .class key="value"}.
@@ -970,9 +1069,9 @@ func (r *Renderer) RenderNode(w io.Writer, node ast.Node, entering bool) ast.Wal
 	case *ast.Text:
 		r.text(w, node)
 	case *ast.Emph:
-		r.outs(w, emphasisChar(node))
+		r.outs(w, r.emphasisChar(node))
 	case *ast.Strong:
-		r.outs(w, strings.Repeat(emphasisChar(node), 2))
+		r.outs(w, strings.Repeat(r.emphasisChar(node), 2))
 	case *ast.Del:
 		r.outs(w, "~~")
 	case *ast.Link:
@@ -1069,6 +1168,7 @@ func (r *Renderer) RenderNode(w io.Writer, node ast.Node, entering bool) ast.Wal
 // RenderHeader reserves the labels of reference definitions in the document
 // when links are rendered in the footer.
 func (r *Renderer) RenderHeader(_ io.Writer, node ast.Node) {
+	r.emphasisChars = nil
 	if r.C != nil && r.C.Flags&renderLinksInFooter != 0 {
 		r.reserveDefinedLabels(node)
 	}

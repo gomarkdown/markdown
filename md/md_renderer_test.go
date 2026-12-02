@@ -753,6 +753,39 @@ func TestRenderListInlineLineBreakKeepsEmphasis(t *testing.T) {
 	}
 }
 
+func TestRenderAdjacentEmphasisKeepsApart(t *testing.T) {
+	// Emphasis or strong siblings with no text between them (written with
+	// mixed delimiters) must not render with the same delimiter on both sides,
+	// or *a*_b_ would glue into *a**b* and reparse as a single <em>a**b</em>
+	// instead of two spans. testSameHTML reparses the rendered Markdown and
+	// checks the HTML still matches.
+	for _, source := range []string{
+		"*a*_b_\n", "_a_*b*\n", "**a**__b__\n", "*a*_b_*c*\n", "*a*__b__\n",
+		"*a*_b_*c*_d_\n", "**a**__b__**c**\n", "_a_*__b__*\n", "x*a*_b_\n",
+		// _ can't close before a word, so the first span gets it instead
+		"_a_*b*c\n", "_a_**b**c\n", "__a__*b*c\n", "x *a*_b_ y\n",
+		// a word on both sides: * on both, split by the rule of 3
+		"x*a***b**y\n",
+	} {
+		for name, p := range testParsers {
+			t.Run(name+" "+source, func(t *testing.T) {
+				testSameHTML(t, p, source)
+			})
+		}
+	}
+}
+
+func TestRenderLongEmphasisRun(t *testing.T) {
+	// A long run of adjacent emphasis must stay apart and render in linear
+	// time: each run is resolved once, not once per node.
+	source := strings.Repeat("*a*_b_", 5000) + "c\n"
+	for name, p := range testParsers {
+		t.Run(name, func(t *testing.T) {
+			testSameHTML(t, p, source)
+		})
+	}
+}
+
 func TestRenderCommonMarkAutoHeadingID(t *testing.T) {
 	newParser := func() *parser.Parser {
 		return parser.NewCommonMarkWithExtensions(parser.CommonMarkExtensions)
