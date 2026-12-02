@@ -245,6 +245,14 @@ func TestRenderRoundTrips(t *testing.T) {
 		"*_foo_*\n",                // emphasis in emphasis
 		"_*foo*_\n",                //
 		"**_foo_**\n",              // emphasis in strong
+		"*__foo__*\n",              // strong in emphasis
+		"_**foo**_\n",              //
+		"***foo***\n",              //
+		"**__foo__**\n",            // strong in strong
+		"__**foo**__\n",            //
+		"*__a__*_b_\n",             // strong in emphasis next to emphasis
+		"foo***bar***\n",           // strong in emphasis after a word
+		"***bar***baz\n",           //
 		"foo***bar***baz\n",        // strong in emphasis inside a word
 		"*foo**bar***\n",           //
 		"[x](/a\\>)\n",             // > in a destination

@@ -106,9 +106,11 @@ func onEnter(entering bool, write func()) ast.WalkStatus {
 // emphasisChar returns the delimiter character of an emphasis or strong node.
 // It's * except in two cases:
 //
-//   - Emph that is all the content of other emphasis: **foo** would be strong
-//     instead of emphasis in emphasis, and ***foo*** is emphasis around strong
-//     instead of strong around emphasis.
+//   - Emphasis or strong that is all the content of other emphasis: **foo**
+//     would be strong instead of emphasis in emphasis, ***foo*** parses as
+//     emphasis around strong or strong around emphasis depending on the
+//     parser, and ****foo**** isn't strong in strong. Inside a word strong
+//     keeps *, since _ can't open or close there.
 //   - Emphasis or strong siblings with no text between them: *a**b* would glue
 //     into a single <em>a**b</em>, so the delimiters alternate: *a*_b_.
 //
@@ -148,16 +150,17 @@ func (r *Renderer) emphasisChar(node ast.Node) string {
 }
 
 // nestedEmphasisChar is the delimiter of an emphasis node with no adjacent
-// emphasis siblings: _ for Emph that is all the content of emphasis written
-// with *, so they don't merge.
+// emphasis siblings: _ for emphasis or strong that is all the content of
+// emphasis written with *, so the delimiters don't merge. Strong keeps * when
+// its parent is inside a word: foo***bar***baz only opens as one *** run.
 func (r *Renderer) nestedEmphasisChar(node ast.Node) string {
-	if _, ok := node.(*ast.Emph); !ok {
-		return "*"
-	}
 	parent := node.GetParent()
 	switch parent.(type) {
 	case *ast.Emph, *ast.Strong:
 	default:
+		return "*"
+	}
+	if _, ok := node.(*ast.Strong); ok && (wordAround(parent, true) || wordAround(parent, false)) {
 		return "*"
 	}
 	for _, child := range parent.GetChildren() {
