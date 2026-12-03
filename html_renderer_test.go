@@ -500,6 +500,10 @@ func TestSuperSubscriptEscapedDelimiter(t *testing.T) {
 		`x^\^^`:    "<p>x<sup>^</sup></p>\n",
 		`a^b\\^c`:  "<p>a<sup>b\\</sup>c</p>\n",
 		`H~2~O`:    "<p>H<sub>2</sub>O</p>\n",
+		// every escape is removed, and only escapes of punctuation
+		`x^a\^b\^c^`:     "<p>x<sup>a^b^c</sup></p>\n",
+		`x^C:\dir\file^`: "<p>x<sup>C:\\dir\\file</sup></p>\n",
+		`H~a\b\~~`:       "<p>H<sub>a\\b~</sub></p>\n",
 	} {
 		p := parser.NewWithExtensions(parser.CommonExtensions | parser.SuperSubscript)
 		if got := string(ToHTML([]byte(input+"\n"), p, nil)); got != want {

@@ -18,6 +18,11 @@ func TestRemoveBackslashEscapes(t *testing.T) {
 		{`\\*a*`, `\*a*`},
 		{`\\\*`, `\*`},
 		{`a\\b`, `a\b`},
+		// only ASCII punctuation can be escaped
+		{`C:\dir\file`, `C:\dir\file`},
+		{`\a\*`, `\a*`},
+		{`a\`, `a\`},
+		{`\é`, `\é`},
 	}
 	for _, tc := range tests {
 		var b bytes.Buffer
