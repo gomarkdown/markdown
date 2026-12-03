@@ -112,6 +112,9 @@ func removeBackslashEscapes(text []byte) []byte {
 			if escaped {
 				continue
 			}
+		} else {
+			// a backslash only escapes the character right after it
+			escaped = false
 		}
 		out = append(out, char)
 	}
