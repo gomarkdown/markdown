@@ -180,6 +180,57 @@ func TestPreformattedHtmlLax(t *testing.T) {
 	doTestsBlock(t, "PreformattedHtmlLax.tests", parser.LaxHTMLBlocks)
 }
 
+// An HTML block that ends the input is a block even without a final newline.
+func TestHTMLBlockAtEndOfInput(t *testing.T) {
+	for input, want := range map[string]string{
+		"<div>x</div>":                           "<div>x</div>\n",
+		"a\n\n<div>\n*x*\n</div>":                "<p>a</p>\n\n<div>\n*x*\n</div>\n",
+		"<table>\n<tr><td>x</td></tr>\n</table>": "<table>\n<tr><td>x</td></tr>\n</table>\n",
+		"<!-- a -->":                             "<!-- a -->\n",
+		"<hr>":                                   "<hr>\n",
+		"> <div>x</div>":                         "<blockquote>\n<div>x</div>\n</blockquote>\n",
+	} {
+		if got := string(ToHTML([]byte(input), nil, nil)); got != want {
+			t.Errorf("%q: got %q, want %q", input, got, want)
+		}
+	}
+}
+
+// A final newline doesn't change how HTML at the end of the input is parsed.
+func TestHTMLBlockFinalNewlineIrrelevant(t *testing.T) {
+	inputs := []string{
+		"<div>x</div>", "<div>\nx\n</div>", "<div>\n\n*x*\n\n</div>",
+		"<div>x</div>\n<div>y</div>", "foo\n\n<div>x</div>", "a\n<div>x</div>",
+		"> <div>x</div>", "- <div>x</div>", "<!-- a -->", "a\n<!-- c -->",
+		"<hr>", "<hr/>", "<p>a</p>", "<div>x</div>y", "<ins>x</ins>",
+	}
+	extensions := []parser.Extensions{
+		parser.CommonExtensions,
+		parser.CommonExtensions | parser.LaxHTMLBlocks,
+		parser.CommonExtensions | parser.MarkdownInHTML,
+	}
+	for _, exts := range extensions {
+		for _, flags := range []html.Flags{html.CommonFlags, html.CommonFlags | html.SkipHTML} {
+			for _, commonMark := range []bool{false, true} {
+				render := func(input string) string {
+					p := parser.NewWithExtensions(exts)
+					if commonMark {
+						p.Opts.Flags |= parser.CommonMark
+					}
+					r := html.NewRenderer(html.RendererOptions{Flags: flags})
+					return string(ToHTML([]byte(input), p, r))
+				}
+				for _, input := range inputs {
+					if got, want := render(input), render(input+"\n"); got != want {
+						t.Errorf("exts %x flags %x commonMark %v %q: got %q, with final newline %q",
+							exts, flags, commonMark, input, got, want)
+					}
+				}
+			}
+		}
+	}
+}
+
 func TestFencedCodeBlock(t *testing.T) {
 	doTestsBlock(t, "FencedCodeBlock.tests", parser.FencedCode)
 }

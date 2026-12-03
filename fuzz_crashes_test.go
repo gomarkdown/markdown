@@ -322,22 +322,6 @@ func TestHTMLCommentBlocks(t *testing.T) {
 	}
 }
 
-// An HTML block that ends the input is a block even without a final newline.
-func TestHTMLBlockAtEndOfInput(t *testing.T) {
-	for input, want := range map[string]string{
-		"<div>x</div>":                           "<div>x</div>\n",
-		"<div>x</div>\n":                         "<div>x</div>\n",
-		"a\n\n<div>\n*x*\n</div>":                "<p>a</p>\n\n<div>\n*x*\n</div>\n",
-		"<table>\n<tr><td>x</td></tr>\n</table>": "<table>\n<tr><td>x</td></tr>\n</table>\n",
-		"<!-- a -->":                             "<!-- a -->\n",
-		"<hr>":                                   "<hr>\n",
-	} {
-		if got := string(ToHTML([]byte(input), nil, nil)); got != want {
-			t.Errorf("%q: got %q, want %q", input, got, want)
-		}
-	}
-}
-
 // Each title block split the rest of the document into lines.
 func TestTitleBlocksLinear(t *testing.T) {
 	p := parser.NewWithExtensions(parser.CommonExtensions | parser.Titleblock)
