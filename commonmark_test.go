@@ -181,6 +181,22 @@ func TestCommonMarkLooseListAfterIndentedCode(t *testing.T) {
 	}
 }
 
+// The rule of three compares the lengths of the whole delimiter runs, not what
+// is left of them after some of their delimiters closed earlier emphasis.
+func TestCommonMarkRuleOfThreeUsesRunLength(t *testing.T) {
+	for _, tc := range []struct{ input, want string }{
+		{"*a***b*", "<p><em>a</em>*<em>b</em></p>\n"},
+		{"foo.*.*bar**", "<p>foo.*.<em>bar</em>*</p>\n"},
+		{"*(**foo*)*)*", "<p><em>(*<em>foo</em>)</em>)*</p>\n"},
+		{"**foo*&**'", "<p><em><em>foo</em>&amp;</em>*'</p>\n"},
+		{"****foo***o", "<p>*<em><strong>foo</strong></em>o</p>\n"},
+	} {
+		if got := string(ToHTML([]byte(tc.input), parser.NewCommonMark(), nil)); got != tc.want {
+			t.Errorf("input %q: want %q, got %q", tc.input, tc.want, got)
+		}
+	}
+}
+
 func TestCommonMarkAdversarialInputs(t *testing.T) {
 	for name, input := range map[string]string{
 		"open brackets":                    strings.Repeat("[", 32768),
