@@ -1285,6 +1285,17 @@ func TestInlineAttributes(t *testing.T) {
 	}, TestParams{extensions: parser.InlineAttributes})
 }
 
+// A '}' inside a quoted value doesn't end the attribute list.
+func TestAttributesQuotedClosingBrace(t *testing.T) {
+	doTestsParam(t, []string{
+		"{title=\"set {1, 2}\"}\nSample text.\n",
+		"<p title=\"set {1, 2}\">Sample text.</p>\n",
+
+		"[x](y){title=\"a}b\"} tail\n",
+		"<p><a href=\"y\" title=\"a}b\">x</a> tail</p>\n",
+	}, TestParams{extensions: parser.CommonExtensions | parser.Attributes | parser.InlineAttributes})
+}
+
 func TestInlineAttributesOff(t *testing.T) {
 	doTestsInlineParam(t, []string{
 		`[text](url){:target="_blank"}`,

@@ -144,6 +144,13 @@ func TestAttributeQuotedClosingBrace(t *testing.T) {
 			wantID:     []byte("id1"),
 			wantLen:    21,
 		},
+		{
+			name:       "escaped quote before closing brace in quoted value",
+			data:       `{k="a\"}" .c} rest`,
+			requireEOL: false,
+			wantAttrs:  map[string][]byte{"k": []byte(`a\"}`)},
+			wantLen:    13,
+		},
 	}
 
 	for _, tt := range tests {
