@@ -119,3 +119,45 @@ func TestBlockAttribute(t *testing.T) {
 		}
 	}
 }
+
+func TestAttributeQuotedClosingBrace(t *testing.T) {
+	tests := []struct {
+		name       string
+		data       string
+		requireEOL bool
+		wantAttrs  map[string][]byte
+		wantID     []byte
+		wantLen    int
+	}{
+		{
+			name:       "block attribute with braces in quoted value",
+			data:       `{title="set {1, 2}"}` + "\nnext",
+			requireEOL: true,
+			wantAttrs:  map[string][]byte{"title": []byte("set {1, 2}")},
+			wantLen:    20,
+		},
+		{
+			name:       "inline attribute with closing brace in quoted value",
+			data:       `{data-val="a}b" #id1} rest`,
+			requireEOL: false,
+			wantAttrs:  map[string][]byte{"data-val": []byte("a}b")},
+			wantID:     []byte("id1"),
+			wantLen:    21,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			attr, n := parseAttributeList([]byte(tt.data), tt.requireEOL)
+			if attr == nil || n != tt.wantLen {
+				t.Fatalf("parseAttributeList(%q) = (%v, %d), want non-nil attr and len %d", tt.data, attr, n, tt.wantLen)
+			}
+			if !bytes.Equal(attr.ID, tt.wantID) {
+				t.Errorf("ID = %q, want %q", attr.ID, tt.wantID)
+			}
+			if !reflect.DeepEqual(attr.Attrs, tt.wantAttrs) {
+				t.Errorf("Attrs = %v, want %v", attr.Attrs, tt.wantAttrs)
+			}
+		})
+	}
+}
