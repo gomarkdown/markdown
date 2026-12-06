@@ -476,6 +476,14 @@ func (p *Parser) commonMarkReference(data []byte) int {
 	if commonMarkLabel(label) == "" {
 		return 0
 	}
+	if j := skipHSpace(data, close+2); j < len(data) && data[j] == '\n' {
+		// The destination would come from the next line. That line keeps
+		// its own block meaning: a setext underline or a block that can
+		// interrupt a paragraph is not a destination.
+		if line, _ := commonMarkLine(data[j+1:]); commonMarkSetext(line) > 0 || commonMarkInterrupts(line) {
+			return 0
+		}
+	}
 	i := commonMarkLinkSpace(data, close+2)
 	destEnd, destination, ok := commonMarkDestination(data, i)
 	if !ok {
