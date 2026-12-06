@@ -327,3 +327,55 @@ func TestCommonMarkNewlinesAndNUL(t *testing.T) {
 		}
 	}
 }
+
+func TestCommonMarkReferenceParagraphBoundaries(t *testing.T) {
+	for _, tc := range []struct{ input, want string }{
+		// Next-line destination cannot swallow setext underlines or interrupting blocks.
+		{"[a]:\n-\n", "<h2>[a]:</h2>\n"},
+		{"[a]:\n=\n", "<h1>[a]:</h1>\n"},
+		{"[a]:\n---\n", "<h2>[a]:</h2>\n"},
+		{"[a]:\n - \n", "<h2>[a]:</h2>\n"},
+		{"[a]:\n***\n", "<p>[a]:</p>\n<hr />\n"},
+		{"[a]:\n```\n", "<p>[a]:</p>\n<pre><code></code></pre>\n"},
+		{"[a]:\n> q\n", "<p>[a]:</p>\n<blockquote>\n<p>q</p>\n</blockquote>\n"},
+		{"[a]:\n1. x\n", "<p>[a]:</p>\n<ol>\n<li>x</li>\n</ol>\n"},
+		{"[a]:\n<div>\n", "<p>[a]:</p>\n<div>\n"},
+		{"[a]:\n# h\n", "<p>[a]:</p>\n<h1>h</h1>\n"},
+		{"[a]:\n-\n\n[a]\n", "<h2>[a]:</h2>\n<p>[a]</p>\n"},
+		// Plain next line (with or without indentation) and non-interrupting lines are still destinations.
+		{"[a]:\n/x\n\n[a]\n", "<p><a href=\"/x\">a</a></p>\n"},
+		{"[a]:\n   /x\n\n[a]\n", "<p><a href=\"/x\">a</a></p>\n"},
+		{"[a]:\n    /x\n\n[a]\n", "<p><a href=\"/x\">a</a></p>\n"},
+		{"[a]:\n<span>\n\n[a]\n", "<p><a href=\"span\">a</a></p>\n"},
+		// Lazy continuation lines cannot be setext underlines, so they remain paragraph text.
+		{"> [a]:\n=\n\n[a]\n", "<blockquote>\n</blockquote>\n<p><a href=\"=\">a</a></p>\n"},
+		{"> [a]:\n-\n\n[a]\n", "<blockquote>\n</blockquote>\n<p><a href=\"-\">a</a></p>\n"},
+		// Multi-line labels cannot cross setext underlines or interrupting blocks.
+		{"[\n-\n]: /url\n", "<h2>[</h2>\n<p>]: /url</p>\n"},
+		{"[\n> q\n]: /url\n", "<p>[</p>\n<blockquote>\n<p>q\n]: /url</p>\n</blockquote>\n"},
+		{"[\n***\n]: /url\n", "<p>[</p>\n<hr />\n<p>]: /url</p>\n"},
+		{"[\n```\n]: /url\n", "<p>[</p>\n<pre><code>]: /url\n</code></pre>\n"},
+		{"[\n# h\n]: /url\n", "<p>[</p>\n<h1>h</h1>\n<p>]: /url</p>\n"},
+		// Multi-line titles cannot cross setext underlines or interrupting blocks.
+		{"[a]: /url \"title\n> q\n\"\n\n[a]\n", "<p>[a]: /url &quot;title</p>\n<blockquote>\n<p>q\n&quot;</p>\n</blockquote>\n<p>[a]</p>\n"},
+		{"[a]: /url \"title\n---\n\"\n\n[a]\n", "<h2>[a]: /url &quot;title</h2>\n<p>&quot;</p>\n<p>[a]</p>\n"},
+		{"[a]: /url\n\"title\n> q\n\"\n\n[a]\n", "<p>&quot;title</p>\n<blockquote>\n<p>q\n&quot;</p>\n</blockquote>\n<p><a href=\"/url\">a</a></p>\n"},
+		{"[a]: /url\n\"title\n-\n\"\n\n[a]\n", "<h2>&quot;title</h2>\n<p>&quot;</p>\n<p><a href=\"/url\">a</a></p>\n"},
+		// Setext underlines immediately following complete definitions.
+		{"[a]: /url\n---\n", "<hr />\n"},
+		{"[a]: /url\n-\n", "<p>-</p>\n"},
+		{"[a]: /url\n===\n---\n", "<h2>===</h2>\n"},
+	} {
+		if got := string(ToHTML([]byte(tc.input), parser.NewCommonMark(), nil)); got != tc.want {
+			t.Errorf("input %q:\nwant: %q\n got: %q", tc.input, tc.want, got)
+		}
+	}
+
+	// With Tables enabled, a table header interrupts before a next-line destination.
+	p := parser.NewCommonMarkWithExtensions(parser.Tables)
+	input := "[a]:\n|a|b|\n|---|---|\n|x|y|\n\n[a]\n"
+	want := "<p>[a]:</p>\n\n<table>\n<thead>\n<tr>\n<th>a</th>\n<th>b</th>\n</tr>\n</thead>\n\n<tbody>\n<tr>\n<td>x</td>\n<td>y</td>\n</tr>\n</tbody>\n</table>\n<p>[a]</p>\n"
+	if got := string(ToHTML([]byte(input), p, nil)); got != want {
+		t.Errorf("tables input %q:\nwant: %q\n got: %q", input, want, got)
+	}
+}
