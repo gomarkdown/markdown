@@ -111,9 +111,11 @@ func removeBackslashEscapes(text []byte) []byte {
 }
 
 // removeScriptEscapes is removeBackslashEscapes for the text of a super- or
-// subscript, which can only include a space escaped, as in P~a\ cat~.
+// subscript, which can only include whitespace escaped, as in P~a\ cat~. The
+// parser accepts any escaped whitespace there, tabs included, so drop the
+// backslash before all of it.
 func removeScriptEscapes(text []byte) []byte {
-	return removeEscapes(text, func(c byte) bool { return c == ' ' || textutil.IsEscapable(c) })
+	return removeEscapes(text, func(c byte) bool { return isSpace(c) || textutil.IsEscapable(c) })
 }
 
 // removeEscapes drops each backslash before a character that escapable

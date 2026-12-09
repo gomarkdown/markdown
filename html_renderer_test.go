@@ -520,6 +520,7 @@ func TestSuperSubscriptEscapedSpace(t *testing.T) {
 		`2^a\ b\ c^`:     "<p>2<sup>a b c</sup></p>\n",
 		`x^a\\\ b^`:      "<p>x<sup>a\\ b</sup></p>\n",
 		`x^C:\dir\file^`: "<p>x<sup>C:\\dir\\file</sup></p>\n",
+		"x^a\\\tb^":      "<p>x<sup>a\tb</sup></p>\n",
 	} {
 		p := parser.NewWithExtensions(parser.CommonExtensions | parser.SuperSubscript)
 		if got := string(ToHTML([]byte(input+"\n"), p, nil)); got != want {
