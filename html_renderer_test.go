@@ -512,6 +512,22 @@ func TestSuperSubscriptEscapedDelimiter(t *testing.T) {
 	}
 }
 
+// A super- or subscript can only include a space escaped, as in P~a\ cat~,
+// and the backslash of that escape was written out.
+func TestSuperSubscriptEscapedSpace(t *testing.T) {
+	for input, want := range map[string]string{
+		`P~a\ cat~`:      "<p>P<sub>a cat</sub></p>\n",
+		`2^a\ b\ c^`:     "<p>2<sup>a b c</sup></p>\n",
+		`x^a\\\ b^`:      "<p>x<sup>a\\ b</sup></p>\n",
+		`x^C:\dir\file^`: "<p>x<sup>C:\\dir\\file</sup></p>\n",
+	} {
+		p := parser.NewWithExtensions(parser.CommonExtensions | parser.SuperSubscript)
+		if got := string(ToHTML([]byte(input+"\n"), p, nil)); got != want {
+			t.Errorf("%q: got %q, want %q", input, got, want)
+		}
+	}
+}
+
 // Super- and subscripts were written without escaping HTML, so they could
 // add markup even with SkipHTML.
 func TestSuperSubscriptEscapeHTML(t *testing.T) {
