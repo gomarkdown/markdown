@@ -222,3 +222,26 @@ Term 1
 <li>item2</li>
 </ul></dd>
 </dl>
++++
+Some text
+Term 1
+:   Definition a
++++
+<p>Some text</p>
+
+<dl>
+<dt>Term 1</dt>
+<dd>Definition a</dd>
+</dl>
++++
+Some text
+Term 1
+
+:   Definition a
++++
+<p>Some text</p>
+
+<dl>
+<dt>Term 1</dt>
+<dd><p>Definition a</p></dd>
+</dl>

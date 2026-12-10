@@ -87,6 +87,8 @@ func (p *Parser) paragraph(data []byte) int {
 			// is this blank line followed by a definition list item?
 			if p.extensions&DefinitionLists != 0 {
 				if i < len(data)-1 && data[i+1] == ':' {
+					// the lines before the term stay a paragraph
+					p.renderParagraph(data[:prev])
 					listLen := p.list(data[prev:], ast.ListTypeDefinition, 0, '.')
 					if listLen > 0 {
 						return prev + listLen
@@ -129,6 +131,8 @@ func (p *Parser) paragraph(data []byte) int {
 
 		// if there's a definition list item, prev line is a definition term
 		if p.extensions&DefinitionLists != 0 && dliPrefix(current) != 0 {
+			// the lines before the term stay a paragraph
+			p.renderParagraph(data[:prev])
 			return prev + p.list(data[prev:], ast.ListTypeDefinition, 0, '.')
 		}
 
