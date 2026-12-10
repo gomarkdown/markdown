@@ -181,6 +181,22 @@ func TestCommonMarkLooseListAfterIndentedCode(t *testing.T) {
 	}
 }
 
+// A list item can begin with at most one blank line, but once it has content
+// it continues after blank lines like an item that starts on the marker line.
+func TestCommonMarkListItemStartingWithBlankLine(t *testing.T) {
+	for _, tc := range []struct{ input, want string }{
+		{"-\n  foo\n\n  bar\n", "<ul>\n<li>\n<p>foo</p>\n<p>bar</p>\n</li>\n</ul>\n"},
+		{"-\n  foo\n\n      bar\n", "<ul>\n<li>\n<p>foo</p>\n<pre><code>bar\n</code></pre>\n</li>\n</ul>\n"},
+		{"1.\n   - a\n\n     b\n", "<ol>\n<li>\n<ul>\n<li>\n<p>a</p>\n<p>b</p>\n</li>\n</ul>\n</li>\n</ol>\n"},
+		// An item that is still empty ends at the blank line (spec example 280).
+		{"-\n\n  foo\n", "<ul>\n<li></li>\n</ul>\n<p>foo</p>\n"},
+	} {
+		if got := string(ToHTML([]byte(tc.input), parser.NewCommonMark(), nil)); got != tc.want {
+			t.Errorf("input %q: want %q, got %q", tc.input, tc.want, got)
+		}
+	}
+}
+
 // The rule of three compares the lengths of the whole delimiter runs, not what
 // is left of them after some of their delimiters closed earlier emphasis.
 func TestCommonMarkRuleOfThreeUsesRunLength(t *testing.T) {

@@ -678,6 +678,10 @@ func (p *Parser) commonMarkList(data []byte, first commonMarkListMarker) int {
 		i += end
 		blankStart := -1
 		betweenItems := false
+		// An item can begin with at most one blank line: one that is still
+		// empty ends at a blank line. Once it has content, it goes on after
+		// blank lines like any other item.
+		hasContent := len(m.content) > 0
 		for i < len(data) {
 			line, end = commonMarkLine(data[i:])
 			if commonMarkBlank(line) {
@@ -689,7 +693,7 @@ func (p *Parser) commonMarkList(data []byte, first commonMarkListMarker) int {
 				i += end
 				continue
 			}
-			if commonMarkIndent(line) >= m.width && (len(m.content) > 0 || blankStart < 0) {
+			if commonMarkIndent(line) >= m.width && (hasContent || blankStart < 0) {
 				if p.commonMarkLazy(data[i:]) {
 					lazyOffsets = append(lazyOffsets, work.Len())
 				}
@@ -697,6 +701,7 @@ func (p *Parser) commonMarkList(data []byte, first commonMarkListMarker) int {
 				work.Write(content)
 				work.WriteByte('\n')
 				state.feed(content)
+				hasContent = true
 				blankStart = -1
 				i += end
 				continue
