@@ -197,6 +197,26 @@ func TestCommonMarkRuleOfThreeUsesRunLength(t *testing.T) {
 	}
 }
 
+// A declaration starts with "<!" and an ASCII letter of either case.
+func TestCommonMarkLowercaseDeclarations(t *testing.T) {
+	for _, tc := range []struct{ input, want string }{
+		{"<!doctype html>", "<!doctype html>\n"},
+		{"<!foo bar>\n\nok", "<!foo bar>\n<p>ok</p>\n"},
+		{"<!b\n\nok", "<!b\n\nok\n"},
+		{"a <!b2/> c", "<p>a <!b2/> c</p>\n"},
+		{"a <!doctype html> c", "<p>a <!doctype html> c</p>\n"},
+		{"<!DOCTYPE html>", "<!DOCTYPE html>\n"},
+		{"a <!DOCTYPE html> c", "<p>a <!DOCTYPE html> c</p>\n"},
+		// "<!" must be followed by a letter.
+		{"<!1 x>", "<p>&lt;!1 x&gt;</p>\n"},
+		{"a <!-x> c", "<p>a &lt;!-x&gt; c</p>\n"},
+	} {
+		if got := string(ToHTML([]byte(tc.input), parser.NewCommonMark(), nil)); got != tc.want {
+			t.Errorf("input %q: want %q, got %q", tc.input, tc.want, got)
+		}
+	}
+}
+
 func TestCommonMarkAdversarialInputs(t *testing.T) {
 	for name, input := range map[string]string{
 		"open brackets":                    strings.Repeat("[", 32768),

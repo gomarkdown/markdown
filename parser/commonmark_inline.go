@@ -751,7 +751,7 @@ func commonMarkAngle(source []byte, offset int, closers *[4]nextMatchCache) (int
 			return 0, nil
 		}
 	}
-	if len(data) > 2 && data[1] == '!' && data[2] >= 'A' && data[2] <= 'Z' {
+	if len(data) > 2 && data[1] == '!' && IsLetter(data[2]) {
 		end := gt - offset + 1
 		return end, &ast.HTMLSpan{Leaf: ast.Leaf{Literal: data[:end]}}
 	}
