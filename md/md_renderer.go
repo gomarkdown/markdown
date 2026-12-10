@@ -600,6 +600,16 @@ func isRawText(text *ast.Text) bool {
 	return ok && !isCommonMarkDoc(text)
 }
 
+// breakStartsLine reports whether nothing comes before the line break node on
+// its line.
+func breakStartsLine(node ast.Node) bool {
+	switch visibleSibling(node, true).(type) {
+	case nil, *ast.Hardbreak, *ast.Softbreak:
+		return true
+	}
+	return false
+}
+
 // isAtLineStart returns true if text starts a line of a block where a leading
 // marker would start a new block.
 func isAtLineStart(text *ast.Text) bool {
@@ -776,7 +786,11 @@ func (r *Renderer) htmlBlock(w io.Writer, node *ast.HTMLBlock) {
 func (r *Renderer) codeBlock(w io.Writer, node *ast.CodeBlock) {
 	r.outs(w, "\n")
 	text := node.Literal
-	info := strings.TrimLeft(strings.TrimSpace(string(node.Info)), ". ")
+	info := strings.TrimSpace(string(node.Info))
+	// CommonMark keeps a leading . in the language: ~~~.go is language-.go
+	if !isCommonMarkDoc(node) {
+		info = strings.TrimLeft(info, ". ")
+	}
 	// the info string of a backtick fence can't contain backticks
 	fenceChar := byte('`')
 	if strings.IndexByte(info, '`') >= 0 {
@@ -1188,8 +1202,9 @@ func (r *Renderer) RenderNode(w io.Writer, node ast.Node, entering bool) ast.Wal
 			r.outs(w, "---\n\n")
 		}
 	case *ast.Hardbreak:
-		// CommonMark strips trailing spaces from a line that starts a paragraph
-		if isCommonMarkDoc(node) {
+		// CommonMark strips trailing spaces from a line that starts a paragraph,
+		// and the legacy parser from a line with nothing else on it
+		if isCommonMarkDoc(node) || breakStartsLine(node) {
 			r.outs(w, "\\\n")
 		} else {
 			r.outs(w, "  \n")

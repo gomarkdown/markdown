@@ -296,6 +296,9 @@ func TestRenderRoundTrips(t *testing.T) {
 		"[bar\\\\]: /uri\n\n[bar\\\\]\n",    //
 		"[foo]:\n\n[foo]\n",                 // definition without destination
 		"<https://example.com/\\[\\>\n",     // autolink ending in >
+		"\\\nb\n",                           // hard line break at the start of a paragraph
+		"- \\\n",                            // and of a list item
+		"a\\\n\\\nb\n",                      // two hard line breaks in a row
 	} {
 		testSameHTMLLinkModes(t, testLegacyParser, source)
 	}
@@ -307,6 +310,8 @@ func TestRenderRoundTrips(t *testing.T) {
 		"0  \n0\n-\n",      // multi-line setext heading
 		"<A0:\x7f>\n",      // control character in a destination
 		"[x](<a\x01b>)\n",  //
+		"~~~.\n",           // . is the language
+		"``` .go x\n```\n", //
 	} {
 		testSameHTMLLinkModes(t, parser.NewCommonMark, source)
 	}
