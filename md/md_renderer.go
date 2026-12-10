@@ -160,7 +160,7 @@ func (r *Renderer) nestedEmphasisChar(node ast.Node) string {
 	default:
 		return "*"
 	}
-	if _, ok := node.(*ast.Strong); ok && (wordAround(parent, true) || wordAround(parent, false)) {
+	if _, ok := node.(*ast.Strong); ok && insideWord(parent) {
 		return "*"
 	}
 	for _, child := range parent.GetChildren() {
@@ -216,6 +216,22 @@ func visibleSibling(node ast.Node, prev bool) ast.Node {
 
 // wordAround reports whether the text right before (or after) node ends (or
 // starts) with a letter or digit, which _ can't be next to.
+// insideWord reports whether a word touches the delimiters of node or of the
+// emphasis it is all the content of. Stacked delimiters sit next to the same
+// word, so in foo******bar******baz the innermost strong is inside a word too.
+func insideWord(node ast.Node) bool {
+	for {
+		if wordAround(node, true) || wordAround(node, false) {
+			return true
+		}
+		parent := node.GetParent()
+		if !isEmphasis(parent) || visibleSibling(node, true) != nil || visibleSibling(node, false) != nil {
+			return false
+		}
+		node = parent
+	}
+}
+
 func wordAround(node ast.Node, before bool) bool {
 	text, ok := visibleSibling(node, before).(*ast.Text)
 	if !ok {

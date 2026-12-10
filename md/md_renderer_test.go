@@ -261,6 +261,10 @@ func TestRenderRoundTrips(t *testing.T) {
 		"* * a\n",                  // list at the start of a list item
 		"- ---\n",                  // a thematic break, not a list
 		"x\n\n- foo\n- ***\n\ny\n", //
+
+		// strong in strong in strong inside a word
+		"foo******bar******baz\n",
+		"foo******bar*********baz\n",
 	}
 	for name, newParser := range testParsers {
 		t.Run(name, func(t *testing.T) {
