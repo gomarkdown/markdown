@@ -545,9 +545,32 @@ type commonMarkContinuation struct {
 	count     int
 	html      int
 	closer    string
+	// content columns of the list items opened by earlier lines, innermost
+	// last; their lines are read without that indentation
+	items []int
 }
 
 func (s *commonMarkContinuation) feed(line []byte) {
+	// A line indented to the content of a nested list item belongs to it, so
+	// read it as that item's parser will: in "1.  a\n\n     b" the b line is
+	// paragraph text, not an indented code block. A less indented line closes
+	// the items it doesn't reach, unless it is a lazy paragraph continuation.
+	base := 0
+	if len(s.items) > 0 && !commonMarkBlank(line) {
+		indent := commonMarkIndent(line)
+		n := len(s.items)
+		for n > 0 && indent < s.items[n-1] {
+			n--
+		}
+		_, isItem := commonMarkListPrefix(line)
+		if n == len(s.items) || !s.paragraph || isItem || commonMarkInterrupts(line) {
+			s.items = s.items[:n]
+			if n > 0 {
+				base = s.items[n-1]
+				line = commonMarkDedent(line, base)
+			}
+		}
+	}
 	// Removing prefixes only changes the start of the line. A thematic break
 	// has spaces and one kind of marker, so while what's left still has a byte
 	// that is neither a space nor the last marker, it isn't one. This way a
@@ -568,12 +591,20 @@ func (s *commonMarkContinuation) feed(line []byte) {
 		}
 	}
 	// content nested deeper than maxNesting is not parsed
+	quoted := false
 	for depth := 0; depth < maxNesting; depth++ {
 		if prefix := commonMarkQuotePrefix(line); prefix > 0 {
 			line = commonMarkQuoteContent(line, prefix)
+			quoted = true
 			continue
 		}
 		if m, ok := commonMarkListPrefix(line); ok && (nonThematic > 0 && len(line) >= nonThematic || !commonMarkThematic(line)) {
+			// Items inside a block quote continue only on lines with the
+			// quote marker, which this doesn't follow.
+			if !quoted && len(s.items) < maxNesting {
+				base += m.width
+				s.items = append(s.items, base)
+			}
 			line = m.content
 			continue
 		}
