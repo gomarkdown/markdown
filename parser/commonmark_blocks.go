@@ -782,7 +782,7 @@ func commonMarkHTMLStart(line []byte) (kind int, closer string) {
 	}
 	for index, pair := range [][2]string{{"<!--", "-->"}, {"<?", "?>"}, {"<!", ">"}, {"<![CDATA[", "]]>"}} {
 		if bytes.HasPrefix(line, []byte(pair[0])) {
-			if index == 2 && (len(line) <= 2 || line[2] < 'A' || line[2] > 'Z') {
+			if index == 2 && (len(line) <= 2 || !IsLetter(line[2])) {
 				continue
 			}
 			return index + 2, pair[1]
