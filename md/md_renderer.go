@@ -172,10 +172,58 @@ func (r *Renderer) nestedEmphasisChar(node ast.Node) string {
 			return "*"
 		}
 	}
+	// Alternating with _ breaks at four levels of strong: in **__**__x the
+	// second ** can also close, and closes the first. In CommonMark ****x**** is
+	// strong in strong, so write such a stack as one run of *. Shallower stacks
+	// keep alternating: a longer run changes how the rule of 3 pairs it with
+	// delimiters around it.
+	if isStrong(node) && isStrong(parent) && isCommonMarkDoc(node) && strongStackDepth(node) >= 4 {
+		return "*"
+	}
 	if r.emphasisChar(parent) == "*" {
 		return "_"
 	}
 	return "*"
+}
+
+func isStrong(node ast.Node) bool {
+	_, ok := node.(*ast.Strong)
+	return ok
+}
+
+// soleChild returns the only child of node that renders to something, or nil.
+func soleChild(node ast.Node) ast.Node {
+	var only ast.Node
+	for _, child := range node.GetChildren() {
+		if text, ok := child.(*ast.Text); ok && len(text.Literal) == 0 {
+			continue
+		}
+		if only != nil {
+			return nil
+		}
+		only = child
+	}
+	return only
+}
+
+// strongStackDepth returns the number of strong nodes in the stack through
+// node, each all the content of the one around it, when the innermost has no
+// emphasis children. Otherwise it returns 0.
+func strongStackDepth(node ast.Node) int {
+	top := node
+	for parent := top.GetParent(); isStrong(parent) && soleChild(parent) == top; parent = top.GetParent() {
+		top = parent
+	}
+	depth := 1
+	for ; isStrong(soleChild(top)); top = soleChild(top) {
+		depth++
+	}
+	for _, child := range top.GetChildren() {
+		if isEmphasis(child) {
+			return 0
+		}
+	}
+	return depth
 }
 
 func isEmphasis(node ast.Node) bool {

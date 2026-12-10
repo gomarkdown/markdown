@@ -234,6 +234,23 @@ func TestRenderLegacyTitleEscapes(t *testing.T) {
 	}
 }
 
+// Runs of up to 12 * on each side of a word parse as stacks of emphasis and
+// strong up to 6 deep, with leftover * as text, next to a word or not.
+func TestRenderStackedEmphasisRoundTrips(t *testing.T) {
+	for name, newParser := range testParsers {
+		t.Run(name, func(t *testing.T) {
+			for open := 1; open <= 12; open++ {
+				for close := 1; close <= 12; close++ {
+					for _, around := range [][2]string{{"", ""}, {"foo", "baz"}, {"foo", ""}, {"", "baz"}, {"foo ", " baz"}} {
+						source := around[0] + strings.Repeat("*", open) + "bar" + strings.Repeat("*", close) + around[1] + "\n"
+						testSameHTML(t, newParser, source)
+					}
+				}
+			}
+		})
+	}
+}
+
 // Cases found by rendering the CommonMark spec examples and fuzzed input back
 // to Markdown.
 func TestRenderRoundTrips(t *testing.T) {
