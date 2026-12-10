@@ -3,6 +3,7 @@ package markdown
 import (
 	"bytes"
 	"io"
+	"reflect"
 	"testing"
 
 	"github.com/gomarkdown/markdown/ast"
@@ -619,6 +620,27 @@ func TestRendererIDTagIsNotGlobal(t *testing.T) {
 	got = ToHTML([]byte("{#foo}\npara\n"), parser.NewWithExtensions(ext), r)
 	if !bytes.Contains(got, []byte(`name="foo"`)) {
 		t.Fatalf("RendererOptions.IDTag: %s", got)
+	}
+}
+
+// mmark's xml2rfc renderer sets IDTag to "anchor" and calls BlockAttrs (#389).
+func TestBlockAttrsIDTag(t *testing.T) {
+	doc := parser.NewWithExtensions(parser.CommonExtensions | parser.Attributes).
+		Parse([]byte("{#foo .c}\npara\n"))
+	para := doc.GetChildren()[0]
+
+	if got := html.BlockAttrs(para); !reflect.DeepEqual(got, []string{`id="foo"`, `class="c"`}) {
+		t.Fatalf("BlockAttrs: %q", got)
+	}
+	if got := html.BlockAttrsWithIDTag(para, "anchor"); !reflect.DeepEqual(got, []string{`anchor="foo"`, `class="c"`}) {
+		t.Fatalf("BlockAttrsWithIDTag: %q", got)
+	}
+
+	prev := html.IDTag
+	html.IDTag = "anchor"
+	t.Cleanup(func() { html.IDTag = prev })
+	if got := html.BlockAttrs(para); !reflect.DeepEqual(got, []string{`anchor="foo"`, `class="c"`}) {
+		t.Fatalf("BlockAttrs with IDTag set: %q", got)
 	}
 }
 
