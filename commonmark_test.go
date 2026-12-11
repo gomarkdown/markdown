@@ -230,6 +230,35 @@ func TestCommonMarkLazyLineInNestedListItem(t *testing.T) {
 	}
 }
 
+// A tab after a nested list or quote marker advances to the next tab stop of
+// the line, not of the container's content.
+func TestCommonMarkTabsInNestedContainers(t *testing.T) {
+	for _, tc := range []struct{ input, want string }{
+		// the first tab is at column 3, so it is one column wide
+		{"- -\t\tfoo\n", "<ul>\n<li>\n<ul>\n<li>\n<pre><code>foo\n</code></pre>\n</li>\n</ul>\n</li>\n</ul>\n"},
+		// the - is at column 3, so the first tab is four columns wide
+		{">> -\t\tfoo\n", "<blockquote>\n<blockquote>\n<ul>\n<li>\n<pre><code>   foo\n</code></pre>\n</li>\n</ul>\n</blockquote>\n</blockquote>\n"},
+		{"1. >\t\tfoo\n", "<ol>\n<li>\n<blockquote>\n<pre><code>   foo\n</code></pre>\n</blockquote>\n</li>\n</ol>\n"},
+		{"* > \tfoo\tbaz\t\tbim\n", "<ul>\n<li>\n<blockquote>\n<pre><code>foo\tbaz\t\tbim\n</code></pre>\n</blockquote>\n</li>\n</ul>\n"},
+		// tabs in the text stay
+		{"- -\tfoo\tbar\n", "<ul>\n<li>\n<ul>\n<li>foo\tbar</li>\n</ul>\n</li>\n</ul>\n"},
+		{"- 1.\t\tfoo\n", "<ul>\n<li>\n<ol>\n<li>\n<pre><code>   foo\n</code></pre>\n</li>\n</ol>\n</li>\n</ul>\n"},
+		// tabs in fenced code, HTML blocks and indented code stay
+		{"- ```\n  -\tfoo\n  > \tfoo\n  ```\n", "<ul>\n<li>\n<pre><code>-\tfoo\n&gt; \tfoo\n</code></pre>\n</li>\n</ul>\n"},
+		{"> ```\n> -\tfoo\n> >\tfoo\n> ```\n", "<blockquote>\n<pre><code>-\tfoo\n&gt;\tfoo\n</code></pre>\n</blockquote>\n"},
+		{"- <div>\n  > \tfoo\n  </div>\n", "<ul>\n<li>\n<div>\n> \tfoo\n</div>\n</li>\n</ul>\n"},
+		{"-     >\tx\n", "<ul>\n<li>\n<pre><code>&gt;\tx\n</code></pre>\n</li>\n</ul>\n"},
+		{"-       - \tfoo\n", "<ul>\n<li>\n<pre><code>  - \tfoo\n</code></pre>\n</li>\n</ul>\n"},
+		{"- foo\n\n      >\tbar\n", "<ul>\n<li>\n<p>foo</p>\n<pre><code>&gt;\tbar\n</code></pre>\n</li>\n</ul>\n"},
+		// a list item that can't interrupt a paragraph is text
+		{"- a\n  10.\tb\n", "<ul>\n<li>a\n10.\tb</li>\n</ul>\n"},
+	} {
+		if got := string(ToHTML([]byte(tc.input), parser.NewCommonMark(), nil)); got != tc.want {
+			t.Errorf("input %q: want %q, got %q", tc.input, tc.want, got)
+		}
+	}
+}
+
 // Cases from the regression suites of cmark, commonmark.js, markdown-it and
 // pulldown-cmark that the spec examples don't cover.
 func TestCommonMarkOtherImplementationsRegressions(t *testing.T) {

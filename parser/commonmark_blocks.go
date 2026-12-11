@@ -106,6 +106,74 @@ func commonMarkDedentFrom(data []byte, startColumn, width int) []byte {
 	return data[i:]
 }
 
+// commonMarkExpandTabs turns into spaces the tabs that the parse of a
+// container's content will measure: the indentation and the space after the
+// block quote and list item markers that open nested containers at the start
+// of line, and up to four columns of indentation after them. line is content
+// that starts at column, but is parsed as if it started at column 0, where
+// such a tab would have a different width: in "- -\t\tfoo" the first tab is
+// at column 3 and one column wide. Other tabs, as in paragraph text or code,
+// are left as they are. When paragraph is true, line may continue a
+// paragraph, and a list item that can't interrupt one is text.
+func commonMarkExpandTabs(line []byte, column int, paragraph bool) []byte {
+	if column%4 == 0 || bytes.IndexByte(line, '\t') < 0 {
+		return line
+	}
+	out := make([]byte, 0, len(line)+8)
+	i := 0
+	// expand the spaces and tabs at line[i:] until column reaches limit; a tab
+	// that crosses it becomes spaces as a whole
+	expand := func(limit int) {
+		for i < len(line) && column < limit && (line[i] == ' ' || line[i] == '\t') {
+			next := commonMarkNextColumn(column, line[i])
+			for ; column < next; column++ {
+				out = append(out, ' ')
+			}
+			i++
+		}
+	}
+	for depth := 0; depth < maxNesting; depth++ {
+		start := column
+		expand(start + 4)
+		if column-start >= 4 || i == len(line) {
+			break // indented code or a blank line
+		}
+		rest := line[i:]
+		if rest[0] == '>' {
+			out = append(out, '>')
+			i++
+			column++
+			expand(column + 1)
+			continue
+		}
+		if commonMarkThematic(rest) {
+			break
+		}
+		m, ok := commonMarkListPrefix(rest)
+		if !ok || paragraph && (m.ordered && m.start != 1 || commonMarkBlank(m.content)) {
+			break
+		}
+		n := 1
+		if m.ordered {
+			n = textutil.SkipDigits(rest, 0) + 1
+		}
+		out = append(out, rest[:n]...)
+		i += n
+		column += n
+		markerEnd := column
+		if _, end := commonMarkSkipIndent(line, i, column); end-markerEnd > 4 {
+			// one column of padding, then indented code
+			expand(markerEnd + 5)
+			break
+		}
+		expand(markerEnd + 4)
+	}
+	if bytes.IndexByte(line[:i], '\t') < 0 {
+		return line
+	}
+	return append(out, line[i:]...)
+}
+
 func commonMarkHeading(data []byte) (level int, content []byte) {
 	line, _ := commonMarkLine(data)
 	if commonMarkIndent(line) > 3 {
@@ -704,7 +772,14 @@ func (p *Parser) commonMarkQuote(data []byte) int {
 		line, end := commonMarkLine(data[i:])
 		lazy := p.commonMarkLazy(data[i:])
 		if prefix := commonMarkQuotePrefix(line); prefix > 0 {
+			column := prefix
+			if prefix < len(line) && (line[prefix] == ' ' || line[prefix] == '\t') {
+				column++
+			}
 			line = commonMarkQuoteContent(line, prefix)
+			if !lazy && state.fence == 0 && state.html == 0 {
+				line = commonMarkExpandTabs(line, column, state.paragraph)
+			}
 			state.feed(line)
 		} else if !state.paragraph || commonMarkBlank(line) || commonMarkInterrupts(line) {
 			break
@@ -746,6 +821,7 @@ func (p *Parser) commonMarkList(data []byte, first commonMarkListMarker) int {
 		if p.commonMarkLazy(data[i:]) {
 			lazyOffsets = append(lazyOffsets, 0)
 		}
+		m.content = commonMarkExpandTabs(m.content, m.width, false)
 		work.Write(m.content)
 		work.WriteByte('\n')
 		var state commonMarkContinuation
@@ -772,10 +848,12 @@ func (p *Parser) commonMarkList(data []byte, first commonMarkListMarker) int {
 				continue
 			}
 			if commonMarkIndent(line) >= m.width && (hasContent || blankStart < 0) {
+				content := commonMarkDedent(line, m.width)
 				if p.commonMarkLazy(data[i:]) {
 					lazyOffsets = append(lazyOffsets, work.Len())
+				} else if state.fence == 0 && state.html == 0 {
+					content = commonMarkExpandTabs(content, m.width, state.paragraph)
 				}
-				content := commonMarkDedent(line, m.width)
 				work.Write(content)
 				work.WriteByte('\n')
 				state.feed(content)
