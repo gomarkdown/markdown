@@ -548,6 +548,9 @@ type commonMarkContinuation struct {
 	// content columns of the list items opened by earlier lines, innermost
 	// last; their lines are read without that indentation
 	items []int
+	// the innermost item began with an empty line and has no content yet: a
+	// blank line ends it
+	emptyItem bool
 }
 
 func (s *commonMarkContinuation) feed(line []byte) {
@@ -555,7 +558,14 @@ func (s *commonMarkContinuation) feed(line []byte) {
 	// read it as that item's parser will: in "1.  a\n\n     b" the b line is
 	// paragraph text, not an indented code block. A less indented line closes
 	// the items it doesn't reach, unless it is a lazy paragraph continuation.
+	if commonMarkBlank(line) && s.emptyItem {
+		s.items = s.items[:len(s.items)-1]
+	}
+	s.emptyItem = false
 	base := 0
+	// whether the paragraph this line may continue is still open in the
+	// container the line's first marker would be in
+	open := s.paragraph
 	if len(s.items) > 0 && !commonMarkBlank(line) {
 		indent := commonMarkIndent(line)
 		n := len(s.items)
@@ -564,6 +574,7 @@ func (s *commonMarkContinuation) feed(line []byte) {
 		}
 		_, isItem := commonMarkListPrefix(line)
 		if n == len(s.items) || !s.paragraph || isItem || commonMarkInterrupts(line) {
+			open = open && n == len(s.items)
 			s.items = s.items[:n]
 			if n > 0 {
 				base = s.items[n-1]
@@ -599,11 +610,18 @@ func (s *commonMarkContinuation) feed(line []byte) {
 			continue
 		}
 		if m, ok := commonMarkListPrefix(line); ok && (nonThematic > 0 && len(line) >= nonThematic || !commonMarkThematic(line)) {
+			// An item that is empty or numbered other than 1 can't interrupt
+			// a paragraph: "10. b" right after paragraph text continues it.
+			if depth == 0 && open && (m.ordered && m.start != 1 || commonMarkBlank(m.content)) {
+				break
+			}
 			// Items inside a block quote continue only on lines with the
-			// quote marker, which this doesn't follow.
-			if !quoted && len(s.items) < maxNesting {
+			// quote marker, which this doesn't follow. In fenced code or
+			// HTML a marker is text.
+			if !quoted && s.fence == 0 && s.html == 0 && len(s.items) < maxNesting {
 				base += m.width
 				s.items = append(s.items, base)
+				s.emptyItem = commonMarkBlank(m.content)
 			}
 			line = m.content
 			continue
@@ -720,7 +738,7 @@ func (p *Parser) commonMarkList(data []byte, first commonMarkListMarker) int {
 					blankStart = i
 				}
 				work.WriteByte('\n')
-				state.paragraph = false
+				state.feed(nil)
 				i += end
 				continue
 			}

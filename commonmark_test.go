@@ -205,6 +205,15 @@ func TestCommonMarkLazyLineInNestedListItem(t *testing.T) {
 		{"> 1.  one\n>\n>     two\nlazy\n", "<blockquote>\n<ol>\n<li>\n<p>one</p>\n<p>two\nlazy</p>\n</li>\n</ol>\n</blockquote>\n"},
 		{"-  10.  foo\n\n        bar\n baz\n", "<ul>\n<li>\n<ol start=\"10\">\n<li>\n<p>foo</p>\n<p>bar\nbaz</p>\n</li>\n</ol>\n</li>\n</ul>\n"},
 		{"- 1.  a\n\n           code\n", "<ul>\n<li>\n<ol>\n<li>\n<p>a</p>\n<pre><code> code\n</code></pre>\n</li>\n</ol>\n</li>\n</ul>\n"},
+		// an item that began empty ends at a blank line, so b is code in the outer item
+		{"- 1.\n\n       b\nc\n", "<ul>\n<li>\n<ol>\n<li></li>\n</ol>\n<pre><code> b\n</code></pre>\n</li>\n</ul>\n<p>c</p>\n"},
+		{"> 1.\n>\n>      b\nc\n", "<blockquote>\n<ol>\n<li></li>\n</ol>\n<pre><code> b\n</code></pre>\n</blockquote>\n<p>c</p>\n"},
+		// "10. b" can't interrupt a paragraph, so it opens no item
+		{"- a\n  10. b\n\n        c\nd\n", "<ul>\n<li>\n<p>a\n10. b</p>\n<pre><code>  c\n</code></pre>\n</li>\n</ul>\n<p>d</p>\n"},
+		// a marker inside fenced code opens no item
+		{"- ```\n  1.  x\n  ```\n\n       b\nc\n", "<ul>\n<li>\n<pre><code>1.  x\n</code></pre>\n<pre><code> b\n</code></pre>\n</li>\n</ul>\n<p>c</p>\n"},
+		// an HTML block that a blank line ends leaves the paragraph after it open
+		{"- <div>\n\n  a\nb\n", "<ul>\n<li>\n<div>\n<p>a\nb</p>\n</li>\n</ul>\n"},
 	} {
 		if got := string(ToHTML([]byte(tc.input), parser.NewCommonMark(), nil)); got != tc.want {
 			t.Errorf("input %q: want %q, got %q", tc.input, tc.want, got)
