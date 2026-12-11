@@ -598,8 +598,11 @@ func (s *commonMarkContinuation) feed(line []byte) {
 			}
 			n++
 		}
-		_, isItem := commonMarkListPrefix(line)
-		if n == len(s.items) || !s.paragraph || isItem || commonMarkInterrupts(line) {
+		// what follows the matched containers decides whether the line is
+		// lazy: a quote marker they consume doesn't interrupt the paragraph
+		cur := commonMarkDedent(rest, restBase)
+		_, isItem := commonMarkListPrefix(cur)
+		if n == len(s.items) || !s.paragraph || isItem || commonMarkInterrupts(cur) {
 			open = open && n == len(s.items)
 			s.items = s.items[:n]
 			line, base = commonMarkDedent(rest, restBase), restBase

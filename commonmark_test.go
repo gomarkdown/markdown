@@ -218,6 +218,9 @@ func TestCommonMarkLazyLineInNestedListItem(t *testing.T) {
 		{"> > 1.  one\n> >\n> >     two\nlazy\n", "<blockquote>\n<blockquote>\n<ol>\n<li>\n<p>one</p>\n<p>two\nlazy</p>\n</li>\n</ol>\n</blockquote>\n</blockquote>\n"},
 		{"- > 1.  one\n  >\n  >     two\n  lazy\n", "<ul>\n<li>\n<blockquote>\n<ol>\n<li>\n<p>one</p>\n<p>two\nlazy</p>\n</li>\n</ol>\n</blockquote>\n</li>\n</ul>\n"},
 		{"> - > 1.  one\n>   >\n>   >     two\nlazy\n", "<blockquote>\n<ul>\n<li>\n<blockquote>\n<ol>\n<li>\n<p>one</p>\n<p>two\nlazy</p>\n</li>\n</ol>\n</blockquote>\n</li>\n</ul>\n</blockquote>\n"},
+		// a lazy line that has the quote markers keeps the item in the quotes open
+		{"> > 1.  one\n> >\n> >     two\n> >   lazy\n> >\n> >     three\nlazy2\n", "<blockquote>\n<blockquote>\n<ol>\n<li>\n<p>one</p>\n<p>two\nlazy</p>\n<p>three\nlazy2</p>\n</li>\n</ol>\n</blockquote>\n</blockquote>\n"},
+		{">   > 1.  > - b\n> >      <div>\n  >         f\n", "<blockquote>\n<blockquote>\n<ol>\n<li>\n<blockquote>\n<ul>\n<li>b</li>\n</ul>\n</blockquote>\n <div>\n</li>\n</ol>\n</blockquote>\n<pre><code>    f\n</code></pre>\n</blockquote>\n"},
 		// a blank line without the marker ends the quote and the item in it
 		{"> 1.  a\n\n>     b\nc\n", "<blockquote>\n<ol>\n<li>a</li>\n</ol>\n</blockquote>\n<blockquote>\n<pre><code>b\n</code></pre>\n</blockquote>\n<p>c</p>\n"},
 	} {
