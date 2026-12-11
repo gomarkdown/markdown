@@ -197,6 +197,21 @@ func TestCommonMarkListItemStartingWithBlankLine(t *testing.T) {
 	}
 }
 
+// A lazy continuation line can follow paragraph text of a nested list item
+// whose content is indented 4 or more columns into the outer item.
+func TestCommonMarkLazyLineInNestedListItem(t *testing.T) {
+	for _, tc := range []struct{ input, want string }{
+		{"- 1.  a\n\n       b\nc\n", "<ul>\n<li>\n<ol>\n<li>\n<p>a</p>\n<p>b\nc</p>\n</li>\n</ol>\n</li>\n</ul>\n"},
+		{"> 1.  one\n>\n>     two\nlazy\n", "<blockquote>\n<ol>\n<li>\n<p>one</p>\n<p>two\nlazy</p>\n</li>\n</ol>\n</blockquote>\n"},
+		{"-  10.  foo\n\n        bar\n baz\n", "<ul>\n<li>\n<ol start=\"10\">\n<li>\n<p>foo</p>\n<p>bar\nbaz</p>\n</li>\n</ol>\n</li>\n</ul>\n"},
+		{"- 1.  a\n\n           code\n", "<ul>\n<li>\n<ol>\n<li>\n<p>a</p>\n<pre><code> code\n</code></pre>\n</li>\n</ol>\n</li>\n</ul>\n"},
+	} {
+		if got := string(ToHTML([]byte(tc.input), parser.NewCommonMark(), nil)); got != tc.want {
+			t.Errorf("input %q: want %q, got %q", tc.input, tc.want, got)
+		}
+	}
+}
+
 // The rule of three compares the lengths of the whole delimiter runs, not what
 // is left of them after some of their delimiters closed earlier emphasis.
 func TestCommonMarkRuleOfThreeUsesRunLength(t *testing.T) {
