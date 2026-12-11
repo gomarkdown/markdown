@@ -252,6 +252,23 @@ func TestCommonMarkTabsInNestedContainers(t *testing.T) {
 		{"- foo\n\n      >\tbar\n", "<ul>\n<li>\n<p>foo</p>\n<pre><code>&gt;\tbar\n</code></pre>\n</li>\n</ul>\n"},
 		// a list item that can't interrupt a paragraph is text
 		{"- a\n  10.\tb\n", "<ul>\n<li>a\n10.\tb</li>\n</ul>\n"},
+		// the whole tabs after the indentation of code stay
+		{"-\t\t\tfoo\n", "<ul>\n<li>\n<pre><code>  \tfoo\n</code></pre>\n</li>\n</ul>\n"},
+		{"- -\t\t\tfoo\n", "<ul>\n<li>\n<ul>\n<li>\n<pre><code>\tfoo\n</code></pre>\n</li>\n</ul>\n</li>\n</ul>\n"},
+		{"> -\t\t\tfoo\n", "<blockquote>\n<ul>\n<li>\n<pre><code>\tfoo\n</code></pre>\n</li>\n</ul>\n</blockquote>\n"},
+		// in fenced code, only the columns the line loses become spaces
+		{"- ```\n  \t\tfoo\n  ```\n", "<ul>\n<li>\n<pre><code>\t\tfoo\n</code></pre>\n</li>\n</ul>\n"},
+		{"-\n   ```\n  \t>>  \t\n", "<ul>\n<li>\n<pre><code> &gt;&gt;  \t\n</code></pre>\n</li>\n</ul>\n"},
+		{"- *   ```\n  \t  \n a\t\n", "<ul>\n<li>\n<ul>\n<li>\n<pre><code>\n</code></pre>\n</li>\n</ul>\n</li>\n</ul>\n<p>a</p>\n"},
+		// and in an HTML block
+		{"-  - <div>- \n\t\t10.- \n", "<ul>\n<li>\n<ul>\n<li>\n<div>- \n   10.- \n</li>\n</ul>\n</li>\n</ul>\n"},
+		// a line indented to an open nested item is indented from its content
+		{"* 10.\n\t  \t  -10.\n", "<ul>\n<li>\n<ol start=\"10\">\n<li>\n<pre><code>-10.\n</code></pre>\n</li>\n</ol>\n</li>\n</ul>\n"},
+		// a line that closes the fenced code or HTML block's container
+		{"-\n\t1.   > ```\t<div>\n\t\t- 1. \n", "<ul>\n<li>\n<ol>\n<li>\n<blockquote>\n<pre><code class=\"language-&lt;div&gt;\"></code></pre>\n</blockquote>\n</li>\n</ol>\n<pre><code>  - 1. \n</code></pre>\n</li>\n</ul>\n"},
+		{"* 1. <div>a\n  \t```\n", "<ul>\n<li>\n<ol>\n<li>\n<div>a\n</li>\n</ol>\n<pre><code></code></pre>\n</li>\n</ul>\n"},
+		// a nested marker can move content off a tab stop again
+		{"1.  > \t1. * a\nb\n", "<ol>\n<li>\n<blockquote>\n<ol>\n<li>\n<ul>\n<li>a\nb</li>\n</ul>\n</li>\n</ol>\n</blockquote>\n</li>\n</ol>\n"},
 	} {
 		if got := string(ToHTML([]byte(tc.input), parser.NewCommonMark(), nil)); got != tc.want {
 			t.Errorf("input %q: want %q, got %q", tc.input, tc.want, got)
