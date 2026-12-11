@@ -545,13 +545,18 @@ type commonMarkContinuation struct {
 	count     int
 	html      int
 	closer    string
-	// content columns of the list items opened by earlier lines, innermost
-	// last; their lines are read without that indentation
+	// the containers opened by earlier lines, innermost last: quoteMark for a
+	// block quote, or the content column of a list item, counted from the
+	// start of the line or of the enclosing quote's content. Their lines are
+	// read without the quote markers and that indentation.
 	items []int
 	// the innermost item began with an empty line and has no content yet: a
 	// blank line ends it
 	emptyItem bool
 }
+
+// quoteMark stands for a block quote in commonMarkContinuation.items.
+const quoteMark = -1
 
 func (s *commonMarkContinuation) feed(line []byte) {
 	// A line indented to the content of a nested list item belongs to it, so
@@ -561,25 +566,43 @@ func (s *commonMarkContinuation) feed(line []byte) {
 	if commonMarkBlank(line) && s.emptyItem {
 		s.items = s.items[:len(s.items)-1]
 	}
+	if commonMarkBlank(line) {
+		// a line without the marker ends a block quote
+		for i, c := range s.items {
+			if c == quoteMark {
+				s.items = s.items[:i]
+				break
+			}
+		}
+	}
 	s.emptyItem = false
 	base := 0
 	// whether the paragraph this line may continue is still open in the
 	// container the line's first marker would be in
 	open := s.paragraph
 	if len(s.items) > 0 && !commonMarkBlank(line) {
-		indent := commonMarkIndent(line)
-		n := len(s.items)
-		for n > 0 && indent < s.items[n-1] {
-			n--
+		// match the open containers in order: a quote needs its marker, an
+		// item enough indentation
+		n, rest, restBase := 0, line, 0
+		for n < len(s.items) {
+			if s.items[n] == quoteMark {
+				prefix := commonMarkQuotePrefix(commonMarkDedent(rest, restBase))
+				if prefix == 0 {
+					break
+				}
+				rest, restBase = commonMarkQuoteContent(commonMarkDedent(rest, restBase), prefix), 0
+			} else if !commonMarkBlank(rest) && commonMarkIndent(rest) < s.items[n] {
+				break
+			} else {
+				restBase = s.items[n]
+			}
+			n++
 		}
 		_, isItem := commonMarkListPrefix(line)
 		if n == len(s.items) || !s.paragraph || isItem || commonMarkInterrupts(line) {
 			open = open && n == len(s.items)
 			s.items = s.items[:n]
-			if n > 0 {
-				base = s.items[n-1]
-				line = commonMarkDedent(line, base)
-			}
+			line, base = commonMarkDedent(rest, restBase), restBase
 		}
 	}
 	// Removing prefixes only changes the start of the line. A thematic break
@@ -602,11 +625,13 @@ func (s *commonMarkContinuation) feed(line []byte) {
 		}
 	}
 	// content nested deeper than maxNesting is not parsed
-	quoted := false
 	for depth := 0; depth < maxNesting; depth++ {
 		if prefix := commonMarkQuotePrefix(line); prefix > 0 {
 			line = commonMarkQuoteContent(line, prefix)
-			quoted = true
+			if s.fence == 0 && s.html == 0 && len(s.items) < maxNesting {
+				s.items = append(s.items, quoteMark)
+				base = 0
+			}
 			continue
 		}
 		if m, ok := commonMarkListPrefix(line); ok && (nonThematic > 0 && len(line) >= nonThematic || !commonMarkThematic(line)) {
@@ -615,10 +640,8 @@ func (s *commonMarkContinuation) feed(line []byte) {
 			if depth == 0 && open && (m.ordered && m.start != 1 || commonMarkBlank(m.content)) {
 				break
 			}
-			// Items inside a block quote continue only on lines with the
-			// quote marker, which this doesn't follow. In fenced code or
-			// HTML a marker is text.
-			if !quoted && s.fence == 0 && s.html == 0 && len(s.items) < maxNesting {
+			// In fenced code or HTML a marker is text.
+			if s.fence == 0 && s.html == 0 && len(s.items) < maxNesting {
 				base += m.width
 				s.items = append(s.items, base)
 				s.emptyItem = commonMarkBlank(m.content)

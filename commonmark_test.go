@@ -214,6 +214,12 @@ func TestCommonMarkLazyLineInNestedListItem(t *testing.T) {
 		{"- ```\n  1.  x\n  ```\n\n       b\nc\n", "<ul>\n<li>\n<pre><code>1.  x\n</code></pre>\n<pre><code> b\n</code></pre>\n</li>\n</ul>\n<p>c</p>\n"},
 		// an HTML block that a blank line ends leaves the paragraph after it open
 		{"- <div>\n\n  a\nb\n", "<ul>\n<li>\n<div>\n<p>a\nb</p>\n</li>\n</ul>\n"},
+		// items inside a nested block quote are read at their own indentation too
+		{"> > 1.  one\n> >\n> >     two\nlazy\n", "<blockquote>\n<blockquote>\n<ol>\n<li>\n<p>one</p>\n<p>two\nlazy</p>\n</li>\n</ol>\n</blockquote>\n</blockquote>\n"},
+		{"- > 1.  one\n  >\n  >     two\n  lazy\n", "<ul>\n<li>\n<blockquote>\n<ol>\n<li>\n<p>one</p>\n<p>two\nlazy</p>\n</li>\n</ol>\n</blockquote>\n</li>\n</ul>\n"},
+		{"> - > 1.  one\n>   >\n>   >     two\nlazy\n", "<blockquote>\n<ul>\n<li>\n<blockquote>\n<ol>\n<li>\n<p>one</p>\n<p>two\nlazy</p>\n</li>\n</ol>\n</blockquote>\n</li>\n</ul>\n</blockquote>\n"},
+		// a blank line without the marker ends the quote and the item in it
+		{"> 1.  a\n\n>     b\nc\n", "<blockquote>\n<ol>\n<li>a</li>\n</ol>\n</blockquote>\n<blockquote>\n<pre><code>b\n</code></pre>\n</blockquote>\n<p>c</p>\n"},
 	} {
 		if got := string(ToHTML([]byte(tc.input), parser.NewCommonMark(), nil)); got != tc.want {
 			t.Errorf("input %q: want %q, got %q", tc.input, tc.want, got)
