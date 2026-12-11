@@ -221,6 +221,37 @@ func TestCommonMarkLazyLineInNestedListItem(t *testing.T) {
 	}
 }
 
+// Cases from the regression suites of cmark, commonmark.js, markdown-it and
+// pulldown-cmark that the spec examples don't cover.
+func TestCommonMarkOtherImplementationsRegressions(t *testing.T) {
+	for _, tc := range []struct{ input, want string }{
+		// a byte order mark isn't content
+		{"\ufeff# Hi\n", "<h1>Hi</h1>\n"},
+		// language- isn't added twice
+		{"```language-r\nx <- 1\n```\n\n```r\nx <- 1\n```\n", "<pre><code class=\"language-r\">x &lt;- 1\n</code></pre>\n<pre><code class=\"language-r\">x &lt;- 1\n</code></pre>\n"},
+		// the language is the first word of the info string after references
+		// are decoded
+		{"```&#x9;js\n```\n```&#x20;js\n```\n```&#x20;\n```\n", "<pre><code class=\"language-js\"></code></pre>\n<pre><code class=\"language-js\"></code></pre>\n<pre><code></code></pre>\n"},
+		// character references are decoded in autolinks
+		{"<http://&gt;>\n", "<p><a href=\"http://%3E\">http://&gt;</a></p>\n"},
+		// a blank line of fenced code in a list item keeps its spaces
+		{"- ```\n    \n  ```\n", "<ul>\n<li>\n<pre><code>  \n</code></pre>\n</li>\n</ul>\n"},
+		// a blank line in fenced code or an HTML block that the next item
+		// closes doesn't make the list loose
+		{"- ```\n  code\n\n- b\n", "<ul>\n<li>\n<pre><code>code\n\n</code></pre>\n</li>\n<li>b</li>\n</ul>\n"},
+		{"- <pre>html\n\n- </pre>\n- b\n", "<ul>\n<li>\n<pre>html\n\n</li>\n<li>\n</pre>\n</li>\n<li>b</li>\n</ul>\n"},
+		// an HTML block opened by <script>, <pre>, <style> or <textarea> ends
+		// at the end tag of any of them
+		{"<script>\nx\n</TEXTAREA>\n*y*\n", "<script>\nx\n</TEXTAREA>\n<p><em>y</em></p>\n"},
+		{"<style>a</script>\n*b*\n", "<style>a</script>\n<p><em>b</em></p>\n"},
+		{"<textarea\n</pRe>\n+\n", "<textarea\n</pRe>\n<ul>\n<li></li>\n</ul>\n"},
+	} {
+		if got := string(ToHTML([]byte(tc.input), parser.NewCommonMark(), nil)); got != tc.want {
+			t.Errorf("input %q:\nwant %q\n got %q", tc.input, tc.want, got)
+		}
+	}
+}
+
 // The rule of three compares the lengths of the whole delimiter runs, not what
 // is left of them after some of their delimiters closed earlier emphasis.
 func TestCommonMarkRuleOfThreeUsesRunLength(t *testing.T) {

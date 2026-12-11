@@ -637,7 +637,7 @@ func (s *commonMarkContinuation) feed(line []byte) {
 		return
 	}
 	if s.html != 0 {
-		if s.html >= 6 && commonMarkBlank(line) || s.closer != "" && strings.Contains(strings.ToLower(string(line)), s.closer) {
+		if s.html >= 6 && commonMarkBlank(line) || commonMarkHTMLEnds(line, s.closer) {
 			s.html = 0
 		}
 		s.paragraph = false
@@ -653,7 +653,7 @@ func (s *commonMarkContinuation) feed(line []byte) {
 		return
 	}
 	if kind, closer := commonMarkHTMLStart(line); kind > 0 && (!s.paragraph || kind < 7) {
-		if closer == "" || !strings.Contains(strings.ToLower(string(line)), closer) {
+		if closer == "" || !commonMarkHTMLEnds(line, closer) {
 			s.html, s.closer = kind, closer
 		}
 		s.paragraph = false
@@ -737,6 +737,9 @@ func (p *Parser) commonMarkList(data []byte, first commonMarkListMarker) int {
 				if blankStart < 0 {
 					blankStart = i
 				}
+				// whitespace past the item's indentation belongs to the
+				// content, as in fenced code
+				work.Write(commonMarkDedent(line, m.width))
 				work.WriteByte('\n')
 				state.feed(nil)
 				i += end
@@ -772,7 +775,9 @@ func (p *Parser) commonMarkList(data []byte, first commonMarkListMarker) int {
 		if p.commonMarkBlocks(work.Bytes()) {
 			list.Tight = false
 		}
-		if blankStart >= 0 {
+		// blank lines inside fenced code or an HTML block that is still
+		// open at the next item are content, not a gap between items
+		if blankStart >= 0 && (state.fence == 0 && state.html == 0 || !betweenItems) {
 			if betweenItems {
 				list.Tight = false
 			} else {
@@ -831,7 +836,7 @@ func commonMarkHTMLStart(line []byte) (kind int, closer string) {
 	for _, tag := range []string{"script", "pre", "style", "textarea"} {
 		prefix := "<" + tag
 		if strings.HasPrefix(lower, prefix) && (len(line) == len(prefix) || line[len(prefix)] == '>' || IsSpace(line[len(prefix)])) {
-			return 1, "</" + tag + ">"
+			return 1, commonMarkRawEnd
 		}
 	}
 	for index, pair := range [][2]string{{"<!--", "-->"}, {"<?", "?>"}, {"<!", ">"}, {"<![CDATA[", "]]>"}} {
@@ -856,6 +861,28 @@ func commonMarkHTMLStart(line []byte) (kind int, closer string) {
 	return
 }
 
+// commonMarkRawEnd stands for the end condition of an HTML block of kind 1,
+// which any of its four end tags meets: <script> ends at </textarea> too.
+const commonMarkRawEnd = "</script>|</pre>|</style>|</textarea>"
+
+// commonMarkHTMLEnds reports whether line contains closer, the end condition
+// returned by commonMarkHTMLStart.
+func commonMarkHTMLEnds(line []byte, closer string) bool {
+	if closer == "" {
+		return false
+	}
+	lower := strings.ToLower(string(line))
+	if closer == commonMarkRawEnd {
+		for _, c := range strings.Split(closer, "|") {
+			if strings.Contains(lower, c) {
+				return true
+			}
+		}
+		return false
+	}
+	return strings.Contains(lower, closer)
+}
+
 func (p *Parser) commonMarkHTML(data []byte, kind int, closer string) int {
 	i := 0
 	for i < len(data) {
@@ -864,7 +891,7 @@ func (p *Parser) commonMarkHTML(data []byte, kind int, closer string) int {
 			break
 		}
 		i += end
-		if closer != "" && strings.Contains(strings.ToLower(string(line)), closer) {
+		if commonMarkHTMLEnds(line, closer) {
 			break
 		}
 	}
