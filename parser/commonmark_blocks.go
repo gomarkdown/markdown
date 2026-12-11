@@ -99,11 +99,65 @@ func commonMarkDedentFrom(data []byte, startColumn, width int) []byte {
 		// spaces before data[i] can stay as they are, which saves copying the
 		// rest of the line; only part of a tab has to become spaces
 		if extra <= i && bytes.Count(data[i-extra:i], []byte{' '}) == extra {
-			return data[i-extra:]
+			return commonMarkExpandTabs(data[i-extra:], startColumn+width)
 		}
-		return append(bytes.Repeat([]byte{' '}, extra), data[i:]...)
+		return commonMarkExpandTabs(append(bytes.Repeat([]byte{' '}, extra), data[i:]...), startColumn+width)
 	}
-	return data[i:]
+	return commonMarkExpandTabs(data[i:], startColumn+width)
+}
+
+// commonMarkExpandTabs turns the tabs in the indentation and container markers
+// at the start of data, which begins at column, into spaces. The content of a
+// container is parsed as if it started at column 0, where a tab after a nested
+// list or quote marker would be wider than it is: in "- -\t\tfoo" the first
+// tab is at column 3 and one column wide. Tabs after these markers, as in
+// paragraph text or code, are left as they are.
+func commonMarkExpandTabs(data []byte, column int) []byte {
+	if column%4 == 0 {
+		return data
+	}
+	end := commonMarkContainerPrefix(data)
+	if bytes.IndexByte(data[:end], '\t') < 0 {
+		return data
+	}
+	out := make([]byte, 0, len(data)+8)
+	for _, c := range data[:end] {
+		if c == '\t' {
+			next := commonMarkNextColumn(column, c)
+			out = append(out, bytes.Repeat([]byte{' '}, next-column)...)
+			column = next
+			continue
+		}
+		out = append(out, c)
+		column++
+	}
+	return append(out, data[end:]...)
+}
+
+// commonMarkContainerPrefix returns the length of the run of spaces, tabs,
+// block quote markers and list item markers at the start of data.
+func commonMarkContainerPrefix(data []byte) int {
+	i := 0
+	for i < len(data) {
+		switch c := data[i]; {
+		case c == ' ' || c == '\t' || c == '>':
+			i++
+			continue
+		case c == '-' || c == '+' || c == '*':
+			if i+1 == len(data) || data[i+1] == ' ' || data[i+1] == '\t' {
+				i++
+				continue
+			}
+		case c >= '0' && c <= '9':
+			j := textutil.SkipDigits(data, i)
+			if j-i <= 9 && j < len(data) && (data[j] == '.' || data[j] == ')') && (j+1 == len(data) || data[j+1] == ' ' || data[j+1] == '\t') {
+				i = j + 1
+				continue
+			}
+		}
+		break
+	}
+	return i
 }
 
 func commonMarkHeading(data []byte) (level int, content []byte) {

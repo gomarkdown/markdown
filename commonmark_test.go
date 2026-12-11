@@ -230,6 +230,24 @@ func TestCommonMarkLazyLineInNestedListItem(t *testing.T) {
 	}
 }
 
+// A tab after a nested list or quote marker advances to the next tab stop of
+// the line, not of the container's content.
+func TestCommonMarkTabsInNestedContainers(t *testing.T) {
+	for _, tc := range []struct{ input, want string }{
+		// the first tab is at column 3, so it is one column wide
+		{"- -\t\tfoo\n", "<ul>\n<li>\n<ul>\n<li>\n<pre><code>foo\n</code></pre>\n</li>\n</ul>\n</li>\n</ul>\n"},
+		{">> -\t\tfoo\n", "<blockquote>\n<blockquote>\n<ul>\n<li>\n<pre><code>foo\n</code></pre>\n</li>\n</ul>\n</blockquote>\n</blockquote>\n"},
+		{"1. >\t\tfoo\n", "<ol>\n<li>\n<blockquote>\n<pre><code>   foo\n</code></pre>\n</blockquote>\n</li>\n</ol>\n"},
+		{"* > \tfoo\tbaz\t\tbim\n", "<ul>\n<li>\n<blockquote>\n<pre><code>foo\tbaz\t\tbim\n</code></pre>\n</blockquote>\n</li>\n</ul>\n"},
+		// tabs in the text stay
+		{"- -\tfoo\tbar\n", "<ul>\n<li>\n<ul>\n<li>foo\tbar</li>\n</ul>\n</li>\n</ul>\n"},
+	} {
+		if got := string(ToHTML([]byte(tc.input), parser.NewCommonMark(), nil)); got != tc.want {
+			t.Errorf("input %q: want %q, got %q", tc.input, tc.want, got)
+		}
+	}
+}
+
 // Cases from the regression suites of cmark, commonmark.js, markdown-it and
 // pulldown-cmark that the spec examples don't cover.
 func TestCommonMarkOtherImplementationsRegressions(t *testing.T) {
