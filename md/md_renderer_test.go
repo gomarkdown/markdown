@@ -229,6 +229,9 @@ func TestRenderLegacyTitleEscapes(t *testing.T) {
 		`![image](/image.png "C:\\docs\\")`,
 		`[link](/page "&amp;amp; &#38;copy;")`,
 		`![image](/image.png "&amp;quot;")`,
+		`[link](/page "b\"c'd")`,
+		`[link](/page 'b"c\'d')`,
+		"| a | b |\n| --- | --- |\n| [link](/page \"a\\|b\\\"c'd\") | kept |\n",
 	} {
 		testSameHTMLLinkModes(t, testLegacyParser, source)
 	}

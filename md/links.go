@@ -52,7 +52,8 @@ func hasBalancedParens(text []byte) bool {
 // linkTarget returns the destination and title of a link as written after the
 // label. Both parsers unescape destinations. CommonMark also decodes entities
 // and needs <> around a destination that is empty or has spaces or control
-// characters. escapePipe protects literal pipes in a table cell.
+// characters. escapePipe backslash-escapes | in the destination and in a
+// CommonMark title so a table cell is not split.
 func linkTarget(dest, title []byte, node ast.Node, escapePipe bool) string {
 	commonMark := isCommonMarkDoc(node)
 	hasSpace := bytes.ContainsFunc(dest, func(c rune) bool { return c <= ' ' || c == 0x7f })
@@ -75,11 +76,7 @@ func linkTarget(dest, title []byte, node ast.Node, escapePipe bool) string {
 	}
 	// CommonMark keeps an empty title, which the HTML renderer writes as title="".
 	if len(title) != 0 || (commonMark && title != nil) {
-		quotedTitle := quoteTitle(title, commonMark)
-		if escapePipe && commonMark {
-			quotedTitle = strings.ReplaceAll(quotedTitle, "|", `\|`)
-		}
-		target += " " + quotedTitle
+		target += " " + quoteTitle(title, commonMark, escapePipe)
 	}
 	return target
 }
@@ -92,23 +89,35 @@ func refTarget(ref *ast.ReferenceDefinition) string {
 	}
 	target := string(ref.Destination)
 	if len(ref.Title) != 0 {
-		target += " " + quoteTitle(ref.Title, false)
+		target += " " + quoteTitle(ref.Title, false, false)
 	}
 	return target
 }
 
 // quoteTitle returns a link title with its delimiters. CommonMark titles have
-// decoded escapes and entities; the legacy parser leaves them in source form.
-func quoteTitle(title []byte, commonMark bool) string {
+// decoded escapes and entities, so they are escaped again, and escapePipe
+// escapes | as well. The legacy parser leaves titles in source form, where a
+// quote may already be escaped.
+func quoteTitle(title []byte, commonMark, escapePipe bool) string {
 	if commonMark {
-		title = backslashEscape(title, func(_ int, c byte) bool { return c == '\\' || c == '&' })
+		title = backslashEscape(title, func(_ int, c byte) bool {
+			return c == '\\' || c == '&' || (c == '|' && escapePipe)
+		})
 	}
-	for _, quote := range [...]string{`"`, `'`} {
-		if !bytes.Contains(title, []byte(quote)) {
-			return quote + string(title) + quote
+	// isBare returns true if title[i] is quote and not already escaped.
+	isBare := func(i int, quote byte) bool {
+		return title[i] == quote && (commonMark || (i-textutil.BackChar(title, i, '\\'))%2 == 0)
+	}
+	for _, quote := range [...]byte{'"', '\''} {
+		hasBare := false
+		for i := range title {
+			hasBare = hasBare || isBare(i, quote)
+		}
+		if !hasBare {
+			return string(quote) + string(title) + string(quote)
 		}
 	}
-	return `"` + string(bytes.ReplaceAll(title, []byte(`"`), []byte(`\"`))) + `"`
+	return `"` + string(backslashEscape(title, func(i int, _ byte) bool { return isBare(i, '"') })) + `"`
 }
 
 func (r *Renderer) image(w io.Writer, node *ast.Image, entering bool) {
