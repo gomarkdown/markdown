@@ -869,6 +869,23 @@ func TestRenderTableDestinationPipe(t *testing.T) {
 	}
 }
 
+func TestRenderCommonMarkTableTitlePipe(t *testing.T) {
+	newParser := func() *parser.Parser {
+		return parser.NewCommonMarkWithExtensions(parser.CommonMarkExtensions)
+	}
+	for _, cell := range []string{
+		"[link](/url \"a\\|b\")",
+		"![image](/url \"a\\|b\")",
+		"[link](/url \"a&#124;b\")",
+		"[link](/url \"a&#92;&#124;b\")",
+	} {
+		t.Run(cell, func(t *testing.T) {
+			source := "| first | second |\n| --- | --- |\n| " + cell + " | kept |\n"
+			testSameHTML(t, newParser, source)
+		})
+	}
+}
+
 func TestEmptyTextDoesNotCountAsNumber(t *testing.T) {
 	para := &ast.Paragraph{}
 	ast.AppendChild(para, &ast.Text{Leaf: ast.Leaf{Literal: []byte("a")}})
