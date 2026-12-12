@@ -52,8 +52,7 @@ func hasBalancedParens(text []byte) bool {
 // linkTarget returns the destination and title of a link as written after the
 // label. Both parsers unescape destinations. CommonMark also decodes entities
 // and needs <> around a destination that is empty or has spaces or control
-// characters. escapePipe backslash-escapes | in the destination so a table
-// cell is not split.
+// characters. escapePipe protects literal pipes in a table cell.
 func linkTarget(dest, title []byte, node ast.Node, escapePipe bool) string {
 	commonMark := isCommonMarkDoc(node)
 	hasSpace := bytes.ContainsFunc(dest, func(c rune) bool { return c <= ' ' || c == 0x7f })
@@ -70,13 +69,17 @@ func linkTarget(dest, title []byte, node ast.Node, escapePipe bool) string {
 		}))
 	}
 	// A table cell ends at an unescaped |, and the destination was unescaped
-	// when it was parsed. The title is still in source form.
+	// when it was parsed.
 	if escapePipe {
 		target = strings.ReplaceAll(target, "|", `\|`)
 	}
 	// CommonMark keeps an empty title, which the HTML renderer writes as title="".
 	if len(title) != 0 || (commonMark && title != nil) {
-		target += " " + quoteTitle(title, commonMark)
+		quotedTitle := quoteTitle(title, commonMark)
+		if escapePipe && commonMark {
+			quotedTitle = strings.ReplaceAll(quotedTitle, "|", `\|`)
+		}
+		target += " " + quotedTitle
 	}
 	return target
 }
