@@ -15,7 +15,9 @@ func sanitizeHeadingID(text string) string {
 	var futureDash = false
 	for _, r := range text {
 		switch {
-		case unicode.IsLetter(r) || unicode.IsNumber(r):
+		// Combining marks are kept (as GitHub does): dropping them corrupts
+		// scripts that write vowels as marks, e.g. Hindi, Thai or Arabic.
+		case unicode.IsLetter(r) || unicode.IsNumber(r) || unicode.IsMark(r):
 			if futureDash && len(anchorName) > 0 {
 				anchorName = append(anchorName, '-')
 			}

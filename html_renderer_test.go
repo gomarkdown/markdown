@@ -606,6 +606,25 @@ func TestHeadingIDsDoNotCarryAcrossDocuments(t *testing.T) {
 	}
 }
 
+// Heading text with combining marks (Mn/Mc): Devanagari matras and virama,
+// Thai vowel signs, Arabic shadda and fatha, decomposed Latin.
+func TestAutoHeadingIDKeepsCombiningMarks(t *testing.T) {
+	tests := []struct{ heading, id string }{
+		{"\u0939\u093f\u0928\u094d\u0926\u0940 \u092d\u093e\u0937\u093e", "\u0939\u093f\u0928\u094d\u0926\u0940-\u092d\u093e\u0937\u093e"},
+		{"\u0e2a\u0e27\u0e31\u0e2a\u0e14\u0e35 \u0e04\u0e23\u0e31\u0e1a", "\u0e2a\u0e27\u0e31\u0e2a\u0e14\u0e35-\u0e04\u0e23\u0e31\u0e1a"},
+		{"\u0627\u0644\u0633\u0651\u064e\u0644\u0627\u0645 \u0639\u0644\u064a\u0643\u0645", "\u0627\u0644\u0633\u0651\u064e\u0644\u0627\u0645-\u0639\u0644\u064a\u0643\u0645"},
+		{"cafe\u0301 au lait", "cafe\u0301-au-lait"},
+	}
+	ext := parser.CommonExtensions | parser.AutoHeadingIDs
+	for _, tt := range tests {
+		got := string(ToHTML([]byte("# "+tt.heading+"\n"), parser.NewWithExtensions(ext), nil))
+		want := `<h1 id="` + tt.id + `">` + tt.heading + "</h1>\n"
+		if got != want {
+			t.Errorf("heading %q:\n got: %q\nwant: %q", tt.heading, got, want)
+		}
+	}
+}
+
 func TestRendererIDTagIsNotGlobal(t *testing.T) {
 	prev := html.IDTag
 	html.IDTag = "name"
