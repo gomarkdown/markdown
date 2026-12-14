@@ -300,3 +300,72 @@ func TestCommonMarkExtensionsAdversarialInputs(t *testing.T) {
 		})
 	}
 }
+
+func TestCommonMarkTableEscapedPipe(t *testing.T) {
+	tests := []struct {
+		name  string
+		input string
+		want  string
+	}{
+		// Verbatim example from GFM "Tables (extension)" ("Include a pipe in a
+		// cell's content by escaping it, including inside other inline spans").
+		{
+			name:  "gfm spec verbatim",
+			input: "| f\\|oo  |\n| ------ |\n| b `\\|` az |\n| b **\\|** im |\n",
+			want:  "<table>\n<thead>\n<tr>\n<th>f|oo</th>\n</tr>\n</thead>\n\n<tbody>\n<tr>\n<td>b <code>|</code> az</td>\n</tr>\n\n<tr>\n<td>b <strong>|</strong> im</td>\n</tr>\n</tbody>\n</table>\n",
+		},
+		{
+			name:  "code span escaped pipe",
+			input: "| f \\| b |\n| --- |\n| `a \\| b` |\n",
+			want:  "<table>\n<thead>\n<tr>\n<th>f | b</th>\n</tr>\n</thead>\n\n<tbody>\n<tr>\n<td><code>a | b</code></td>\n</tr>\n</tbody>\n</table>\n",
+		},
+		{
+			name:  "code span triple backslash pipe",
+			input: "| h |\n| - |\n| `a \\\\\\| b` |\n",
+			want:  "<table>\n<thead>\n<tr>\n<th>h</th>\n</tr>\n</thead>\n\n<tbody>\n<tr>\n<td><code>a \\\\| b</code></td>\n</tr>\n</tbody>\n</table>\n",
+		},
+		{
+			name:  "multi-column code span escaped pipe",
+			input: "| a | b |\n| - | - |\n| `x\\|y` | z |\n",
+			want:  "<table>\n<thead>\n<tr>\n<th>a</th>\n<th>b</th>\n</tr>\n</thead>\n\n<tbody>\n<tr>\n<td><code>x|y</code></td>\n<td>z</td>\n</tr>\n</tbody>\n</table>\n",
+		},
+		{
+			name:  "control escaped pipe outside code",
+			input: "| a | b |\n| - | - |\n| x \\| y | plain |\n",
+			want:  "<table>\n<thead>\n<tr>\n<th>a</th>\n<th>b</th>\n</tr>\n</thead>\n\n<tbody>\n<tr>\n<td>x | y</td>\n<td>plain</td>\n</tr>\n</tbody>\n</table>\n",
+		},
+		// The next two controls pin existing repository cell-splitting behavior
+		// (unescaped `|` in code spans, even backslashes before `|`) rather than
+		// GFM spec behavior, ensuring this fix does not alter cell splitting.
+		{
+			name:  "control unescaped pipe inside code",
+			input: "| a | b |\n| - | - |\n| `p|q` | r |\n",
+			want:  "<table>\n<thead>\n<tr>\n<th>a</th>\n<th>b</th>\n</tr>\n</thead>\n\n<tbody>\n<tr>\n<td><code>p|q</code></td>\n<td>r</td>\n</tr>\n</tbody>\n</table>\n",
+		},
+		{
+			name:  "control double backslash before cell separator",
+			input: "| a | b |\n| - | - |\n| x\\\\| y |\n",
+			want:  "<table>\n<thead>\n<tr>\n<th>a</th>\n<th>b</th>\n</tr>\n</thead>\n\n<tbody>\n<tr>\n<td>x\\</td>\n<td>y</td>\n</tr>\n</tbody>\n</table>\n",
+		},
+		{
+			name:  "control double backslash before pipe inside code",
+			input: "| h |\n| - |\n| `a\\\\|b` |\n",
+			want:  "<table>\n<thead>\n<tr>\n<th>h</th>\n</tr>\n</thead>\n\n<tbody>\n<tr>\n<td><code>a\\\\|b</code></td>\n</tr>\n</tbody>\n</table>\n",
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := commonMarkExtHTML(tc.input, parser.Tables); got != tc.want {
+				t.Errorf("want:\n%s\ngot:\n%s", tc.want, got)
+			}
+		})
+	}
+}
+
+func TestLegacyTablePreservesEscapedPipeInCodeSpan(t *testing.T) {
+	input := "| f \\| b |\n| --- |\n| `a \\| b` |\n"
+	legacy := parser.NewWithExtensions(parser.Tables)
+	if got := string(ToHTML([]byte(input), legacy, nil)); !strings.Contains(got, `<code>a \| b</code>`) {
+		t.Errorf("expected legacy table to keep \\| in code span, got:\n%s", got)
+	}
+}
