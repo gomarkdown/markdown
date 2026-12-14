@@ -134,6 +134,24 @@ func TestSanitizedAnchorName(t *testing.T) {
 
 		"⌥",
 		"empty",
+
+		"\u0939\u093f\u0928\u094d\u0926\u0940 \u092d\u093e\u0937\u093e",
+		"\u0939\u093f\u0928\u094d\u0926\u0940-\u092d\u093e\u0937\u093e",
+
+		"Cafe\u0301",
+		"cafe\u0301",
+
+		"\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645",
+		"\u0645\u06cc\u062e\u0648\u0627\u0647\u0645",
+
+		"\u0915\u094d\u200d\u0937",
+		"\u0915\u094d\u0937",
+
+		"a \u200c b",
+		"a-b",
+
+		"\u200d",
+		"empty",
 	}
 	n := len(tests)
 	for i := 0; i < n; i += 2 {
