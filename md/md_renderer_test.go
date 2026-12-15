@@ -889,6 +889,186 @@ func TestRenderCommonMarkTableTitlePipe(t *testing.T) {
 	}
 }
 
+// codeSpanTexts returns the literal of each code span in node.
+func codeSpanTexts(node ast.Node) []string {
+	var texts []string
+	ast.WalkFunc(node, func(node ast.Node, entering bool) ast.WalkStatus {
+		if code, ok := node.(*ast.Code); ok && entering {
+			texts = append(texts, string(code.Literal))
+		}
+		return ast.GoToNext
+	})
+	return texts
+}
+
+// A table cell ends at an unescaped |. CommonMark unescapes \| when it reads a
+// cell, so a code span in a cell holds a bare |, which is written back as \|
+// or the next parse would split the cell. Each case checks the Markdown that
+// is written, then that parsing it again gives the same HTML and code span.
+func TestRenderCommonMarkTableCodeSpanPipe(t *testing.T) {
+	newParser := func() *parser.Parser {
+		return parser.NewCommonMarkWithExtensions(parser.CommonMarkExtensions)
+	}
+	for _, tt := range []struct{ name, source, want, code string }{
+		{
+			name:   "escaped pipe",
+			source: "| `a \\| b` |\n| --- |\n| c |\n",
+			want:   "| `a \\| b` |\n| --- |\n| c |\n\n",
+			code:   "a | b",
+		},
+		{
+			name:   "several pipes",
+			source: "| h |\n| --- |\n| `a \\| b \\| c` |\n",
+			want:   "| h |\n| --- |\n| `a \\| b \\| c` |\n\n",
+			code:   "a | b | c",
+		},
+		{
+			name:   "header cell",
+			source: "| `a \\| b` |\n| --- |\n| c |\n",
+			want:   "| `a \\| b` |\n| --- |\n| c |\n\n",
+			code:   "a | b",
+		},
+		{
+			name:   "pipes at both edges",
+			source: "| `\\|` |\n| --- |\n| c |\n",
+			want:   "| `\\|` |\n| --- |\n| c |\n\n",
+			code:   "|",
+		},
+		// An even number of backslashes is not an escape, and a pipe in a code
+		// span doesn't end a cell, so the backslashes are part of the code span.
+		{
+			name:   "escaped backslash before pipe",
+			source: "| `a\\\\| b` |\n| --- |\n| c |\n",
+			want:   "| `a\\\\\\| b` |\n| --- |\n| c |\n\n",
+			code:   "a\\\\| b",
+		},
+		{
+			name:   "escaped backslash then escaped pipe",
+			source: "| `a\\\\\\| b` |\n| --- |\n| c |\n",
+			want:   "| `a\\\\\\| b` |\n| --- |\n| c |\n\n",
+			code:   "a\\\\| b",
+		},
+		// An unescaped pipe in a code span doesn't end a cell in this parser.
+		{
+			name:   "unescaped pipe",
+			source: "| `p|q` |\n| --- |\n| c |\n",
+			want:   "| `p\\|q` |\n| --- |\n| c |\n\n",
+			code:   "p|q",
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			output := string(markdown.Render(newParser().Parse([]byte(tt.source)), NewRenderer()))
+			if output != tt.want {
+				t.Errorf("rendered %q as %q, want %q", tt.source, output, tt.want)
+			}
+			testSameHTML(t, newParser, tt.source)
+			codes := codeSpanTexts(newParser().Parse([]byte(output)))
+			if len(codes) != 1 || codes[0] != tt.code {
+				t.Errorf("parsed %q as code spans %q, want [%q]", output, codes, tt.code)
+			}
+		})
+	}
+
+	// Outside a table a pipe in a code span is not escaped.
+	for name, p := range testParsers {
+		source := "`a | b`\n"
+		if got := testSameHTML(t, p, source); got != source+"\n" {
+			t.Errorf("%s: rendered %q as %q, want %q", name, source, got, source+"\n")
+		}
+	}
+
+	// The legacy parser keeps \| in a code span, so it isn't escaped again.
+	source := "| f \\| b |\n| --- |\n| `a \\| b` |\n"
+	if got := testSameHTML(t, testLegacyParser, source); got != source+"\n" {
+		t.Errorf("rendered %q as %q, want %q", source, got, source+"\n")
+	}
+}
+
+func htmlSpanLiterals(node ast.Node) []string {
+	var literals []string
+	ast.WalkFunc(node, func(node ast.Node, entering bool) ast.WalkStatus {
+		if span, ok := node.(*ast.HTMLSpan); ok && entering {
+			literals = append(literals, string(span.Literal))
+		}
+		return ast.GoToNext
+	})
+	return literals
+}
+
+// Raw HTML in a table cell is written back as it was parsed, so the same \| that
+// a code span gets is needed: CommonMark unescapes \| when it reads a cell, and
+// a bare | in an attribute would end the cell at the next parse.
+func TestRenderCommonMarkTableHTMLSpanPipe(t *testing.T) {
+	newParser := func() *parser.Parser {
+		return parser.NewCommonMarkWithExtensions(parser.CommonMarkExtensions)
+	}
+	for _, tt := range []struct{ name, source, want, html string }{
+		{
+			name:   "escaped pipe",
+			source: "| <span title=\"a \\| b\">x</span> |\n| --- |\n| c |\n",
+			want:   "| <span title=\"a \\| b\">x</span> |\n| --- |\n| c |\n\n",
+			html:   "<span title=\"a | b\">\x00</span>",
+		},
+		{
+			name:   "several pipes",
+			source: "| <span title=\"a \\| b\" class=\"c \\| d\">x</span> |\n| --- |\n| c |\n",
+			want:   "| <span title=\"a \\| b\" class=\"c \\| d\">x</span> |\n| --- |\n| c |\n\n",
+			html:   "<span title=\"a | b\" class=\"c | d\">\x00</span>",
+		},
+		// An even number of backslashes is not an escape, so the backslashes
+		// stay and only the pipe was unescaped.
+		{
+			name:   "escaped backslash then escaped pipe",
+			source: "| <span title=\"a\\\\\\| b\">x</span> |\n| --- |\n| c |\n",
+			want:   "| <span title=\"a\\\\\\| b\">x</span> |\n| --- |\n| c |\n\n",
+			html:   "<span title=\"a\\\\| b\">\x00</span>",
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			spans := strings.Join(htmlSpanLiterals(newParser().Parse([]byte(tt.source))), "\x00")
+			if spans != tt.html {
+				t.Fatalf("parsed %q as raw HTML %q, want %q", tt.source, spans, tt.html)
+			}
+			output := string(markdown.Render(newParser().Parse([]byte(tt.source)), NewRenderer()))
+			if output != tt.want {
+				t.Errorf("rendered %q as %q, want %q", tt.source, output, tt.want)
+			}
+			testSameHTML(t, newParser, tt.source)
+			if got := strings.Join(htmlSpanLiterals(newParser().Parse([]byte(output))), "\x00"); got != tt.html {
+				t.Errorf("parsed %q as raw HTML %q, want %q", output, got, spans)
+			}
+		})
+	}
+
+	// Outside a table a pipe in raw HTML is not escaped.
+	for name, p := range testParsers {
+		source := "<span title=\"a | b\">x</span>\n"
+		if got := testSameHTML(t, p, source); got != source+"\n" {
+			t.Errorf("%s: rendered %q as %q, want %q", name, source, got, source+"\n")
+		}
+	}
+
+	// The legacy parser keeps \| in raw HTML, so it isn't escaped again.
+	source := "| <span title=\"a \\| b\">x</span> |\n| --- |\n| c |\n"
+	if got := testSameHTML(t, func() *parser.Parser { return parser.NewWithExtensions(parser.Tables) }, source); got != source+"\n" {
+		t.Errorf("rendered %q as %q, want %q", source, got, source+"\n")
+	}
+}
+
+// An autolink is written as an inline link. Its text goes through the text
+// path, which escapes | in a cell, and the parser percent-encodes | in the
+// destination, so a pipe in an autolink is escaped without a special case.
+func TestRenderCommonMarkTableAutolinkPipe(t *testing.T) {
+	newParser := func() *parser.Parser {
+		return parser.NewCommonMarkWithExtensions(parser.CommonMarkExtensions)
+	}
+	source := "| <http://e.com/a\\|b> |\n| --- |\n| c |\n"
+	want := "| [http://e.com/a\\|b](http://e.com/a%7Cb) |\n| --- |\n| c |\n\n"
+	if got := testSameHTML(t, newParser, source); got != want {
+		t.Errorf("rendered %q as %q, want %q", source, got, want)
+	}
+}
+
 func TestEmptyTextDoesNotCountAsNumber(t *testing.T) {
 	para := &ast.Paragraph{}
 	ast.AppendChild(para, &ast.Text{Leaf: ast.Leaf{Literal: []byte("a")}})

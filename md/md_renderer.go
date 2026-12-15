@@ -774,7 +774,14 @@ func (r *Renderer) text(w io.Writer, text *ast.Text) {
 }
 
 func (r *Renderer) htmlSpan(w io.Writer, node *ast.HTMLSpan) {
-	r.out(w, node.Literal)
+	literal := node.Literal
+	// The same as in a code span: CommonMark unescaped \| when it read the cell,
+	// and a | in an attribute would end the cell at the next parse. The legacy
+	// parser keeps \| in raw HTML, so it isn't escaped a second time.
+	if r.inTableCell && isCommonMarkDoc(node) {
+		literal = bytes.ReplaceAll(literal, []byte("|"), []byte(`\|`))
+	}
+	r.out(w, literal)
 }
 
 func (r *Renderer) htmlBlock(w io.Writer, node *ast.HTMLBlock) {
@@ -830,6 +837,13 @@ func (r *Renderer) code(w io.Writer, node *ast.Code) {
 	// there's no syntax for an empty code span: `` parses as literal backticks
 	if len(literal) == 0 {
 		return
+	}
+	// A table cell ends at an unescaped |. CommonMark unescapes \| when it reads
+	// a cell, so the pipe is written back escaped or the next parse would split
+	// the cell. The legacy parser keeps \| in a code span, so it isn't escaped
+	// a second time.
+	if r.inTableCell && isCommonMarkDoc(node) {
+		literal = bytes.ReplaceAll(literal, []byte("|"), []byte(`\|`))
 	}
 	// the delimiter must be longer than any backtick run in the literal because
 	// the legacy parser closes a code span at the first run at least as long
