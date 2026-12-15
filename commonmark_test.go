@@ -323,6 +323,25 @@ func TestCommonMarkRuleOfThreeUsesRunLength(t *testing.T) {
 	}
 }
 
+// A line ending is a hard break when the two characters before it are
+// spaces, even if a tab comes before those spaces.
+func TestCommonMarkHardBreakAfterTab(t *testing.T) {
+	for _, tc := range []struct{ input, want string }{
+		{"a\t  \nb", "<p>a<br />\nb</p>\n"},
+		{"a \t  \nb", "<p>a<br />\nb</p>\n"},
+		{"*a*\t   \nb", "<p><em>a</em><br />\nb</p>\n"},
+		{"a\t  \nb\n===", "<h1>a<br />\nb</h1>\n"},
+		// a tab after the spaces, or a single space, isn't a hard break
+		{"a  \t\nb", "<p>a\nb</p>\n"},
+		{"a\t \nb", "<p>a\nb</p>\n"},
+		{"a\t\t\nb", "<p>a\nb</p>\n"},
+	} {
+		if got := string(ToHTML([]byte(tc.input), parser.NewCommonMark(), nil)); got != tc.want {
+			t.Errorf("input %q: want %q, got %q", tc.input, tc.want, got)
+		}
+	}
+}
+
 // A declaration starts with "<!" and an ASCII letter of either case.
 func TestCommonMarkLowercaseDeclarations(t *testing.T) {
 	for _, tc := range []struct{ input, want string }{
