@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"io"
+	"slices"
 	"sort"
 	"strings"
 	"unicode"
@@ -388,6 +389,17 @@ func (r *Renderer) renderBlocks(node ast.Node, tight bool) []byte {
 		if prev != nil {
 			_, prevIsPara := prev.(*ast.Paragraph)
 			_, isPara := child.(*ast.Paragraph)
+			_, prevIsDef := prev.(*ast.ReferenceDefinition)
+			// In a tight list item the paragraph after a reference
+			// definition follows on the next line, where a leading (, " or '
+			// would make it the title of the definition. A blank line would
+			// make the list loose, so escape the character instead.
+			if tight && prevIsDef && isPara {
+				i := textutil.SkipWhile(block, 0, func(c byte) bool { return c == ' ' || c == '\t' })
+				if i < len(block) && bytes.IndexByte([]byte(`("'`), block[i]) >= 0 {
+					block = slices.Concat(block[:i:i], []byte(`\`), block[i:])
+				}
+			}
 			switch {
 			case !isBlockNode(prev) && !isBlockNode(child):
 			case tight && !(prevIsPara && isPara):
@@ -1199,8 +1211,16 @@ func (r *Renderer) RenderNode(w io.Writer, node ast.Node, entering bool) ast.Wal
 			r.outs(w, "]: ")
 			r.outs(w, refTarget(node))
 			r.outs(w, "\n")
-			// the legacy parser would take the next line as the destination
-			if len(node.Destination) == 0 && !isCommonMarkDoc(node) {
+			// the legacy parser would take the next line as the destination,
+			// and both parsers would take a line such as "(note)" or
+			// "\"quote\"" that starts a paragraph or a definition term as
+			// the title
+			var beforeText bool
+			switch ast.GetNextNode(node).(type) {
+			case *ast.Paragraph, *ast.List:
+				beforeText = true
+			}
+			if beforeText || len(node.Destination) == 0 && !isCommonMarkDoc(node) {
 				r.outs(w, "\n")
 			}
 		}

@@ -1154,6 +1154,30 @@ func TestRenderReferenceDefinitionRoundTrip(t *testing.T) {
 	testRendering(t, input, expected)
 }
 
+// A paragraph right after a reference definition that looks like a link
+// title must stay a paragraph.
+func TestRenderParagraphAfterReferenceDefinition(t *testing.T) {
+	for name, p := range testParsers {
+		for _, source := range []string{
+			"[a]: /u\n\n(note)\n",
+			"[a]: /u\n\n\"quoted\"\n",
+			"see [a]\n\n[a]: /u\n[b]: /v\n\n(note)\n",
+		} {
+			t.Run(name+"/"+source, func(t *testing.T) {
+				testSameHTML(t, p, source)
+			})
+		}
+	}
+	// a tight list item, which a blank line would make loose
+	testSameHTML(t, parser.NewCommonMark, "- [a]: /u\n  \\(note)\n- b\n")
+	testSameHTML(t, parser.NewCommonMark, "- [a]: /u\n  \\\"quoted\\\"\n- b\n")
+	testRendering(t, parser.NewCommonMark().Parse([]byte("- [a]: /u\n  &#32;(note)\n- b\n")), "- [a]: /u\n   \\(note)\n- b\n\n")
+	// a definition list term
+	testSameHTML(t, testLegacyParser, "[a]: /u\n\n(term)\n: definition\n")
+	// consecutive definitions stay together
+	testRendering(t, parser.NewCommonMark().Parse([]byte("[a]: /u\n[b]: /v\n\ntext\n")), "[a]: /u\n[b]: /v\n\ntext\n\n")
+}
+
 func TestRenderShortcutReferenceRoundTrip(t *testing.T) {
 	source := []byte("[ref]\n\n[ref]: /url/\n")
 	p := parser.NewWithExtensions(parser.CommonExtensions)
