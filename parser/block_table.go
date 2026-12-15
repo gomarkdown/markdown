@@ -132,7 +132,7 @@ func (p *Parser) tableRow(data []byte, columns []ast.CellAlignFlags, header bool
 // number of backslashes) into literal `|` before inline parsing so code spans
 // and other non-escaping inline constructs in table cells receive `|`.
 func unescapeTableCellPipes(cell []byte) []byte {
-	if bytes.Index(cell, []byte(`\|`)) < 0 {
+	if !bytes.Contains(cell, []byte(`\|`)) {
 		return cell
 	}
 	out := make([]byte, 0, len(cell))

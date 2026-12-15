@@ -1,6 +1,7 @@
 package md
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -1002,18 +1003,18 @@ func TestRenderCommonMarkTableHTMLSpanPipe(t *testing.T) {
 	newParser := func() *parser.Parser {
 		return parser.NewCommonMarkWithExtensions(parser.CommonMarkExtensions)
 	}
-	for _, tt := range []struct{ name, source, want, html string }{
+	for _, tt := range []struct{ name, source, want, tag string }{
 		{
 			name:   "escaped pipe",
 			source: "| <span title=\"a \\| b\">x</span> |\n| --- |\n| c |\n",
 			want:   "| <span title=\"a \\| b\">x</span> |\n| --- |\n| c |\n\n",
-			html:   "<span title=\"a | b\">\x00</span>",
+			tag:    "<span title=\"a | b\">",
 		},
 		{
 			name:   "several pipes",
 			source: "| <span title=\"a \\| b\" class=\"c \\| d\">x</span> |\n| --- |\n| c |\n",
 			want:   "| <span title=\"a \\| b\" class=\"c \\| d\">x</span> |\n| --- |\n| c |\n\n",
-			html:   "<span title=\"a | b\" class=\"c | d\">\x00</span>",
+			tag:    "<span title=\"a | b\" class=\"c | d\">",
 		},
 		// An even number of backslashes is not an escape, so the backslashes
 		// stay and only the pipe was unescaped.
@@ -1021,20 +1022,21 @@ func TestRenderCommonMarkTableHTMLSpanPipe(t *testing.T) {
 			name:   "escaped backslash then escaped pipe",
 			source: "| <span title=\"a\\\\\\| b\">x</span> |\n| --- |\n| c |\n",
 			want:   "| <span title=\"a\\\\\\| b\">x</span> |\n| --- |\n| c |\n\n",
-			html:   "<span title=\"a\\\\| b\">\x00</span>",
+			tag:    "<span title=\"a\\\\| b\">",
 		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			spans := strings.Join(htmlSpanLiterals(newParser().Parse([]byte(tt.source))), "\x00")
-			if spans != tt.html {
-				t.Fatalf("parsed %q as raw HTML %q, want %q", tt.source, spans, tt.html)
+			// the opening and closing tags are separate spans around the text
+			spans := []string{tt.tag, "</span>"}
+			if got := htmlSpanLiterals(newParser().Parse([]byte(tt.source))); !slices.Equal(got, spans) {
+				t.Fatalf("parsed %q as raw HTML %q, want %q", tt.source, got, spans)
 			}
 			output := string(markdown.Render(newParser().Parse([]byte(tt.source)), NewRenderer()))
 			if output != tt.want {
 				t.Errorf("rendered %q as %q, want %q", tt.source, output, tt.want)
 			}
 			testSameHTML(t, newParser, tt.source)
-			if got := strings.Join(htmlSpanLiterals(newParser().Parse([]byte(output))), "\x00"); got != tt.html {
+			if got := htmlSpanLiterals(newParser().Parse([]byte(output))); !slices.Equal(got, spans) {
 				t.Errorf("parsed %q as raw HTML %q, want %q", output, got, spans)
 			}
 		})
@@ -1050,7 +1052,7 @@ func TestRenderCommonMarkTableHTMLSpanPipe(t *testing.T) {
 
 	// The legacy parser keeps \| in raw HTML, so it isn't escaped again.
 	source := "| <span title=\"a \\| b\">x</span> |\n| --- |\n| c |\n"
-	if got := testSameHTML(t, func() *parser.Parser { return parser.NewWithExtensions(parser.Tables) }, source); got != source+"\n" {
+	if got := testSameHTML(t, testLegacyParser, source); got != source+"\n" {
 		t.Errorf("rendered %q as %q, want %q", source, got, source+"\n")
 	}
 }
