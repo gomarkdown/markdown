@@ -333,6 +333,12 @@ func TestRenderLinkDestinations(t *testing.T) {
 		`![i](/a\(b "t")`,
 		"[l][r]\n\n[r]: /a\\(b\n",
 		"[l][r]\n\n[r]: </a b>\n",
+		// an empty destination is written as <>, or a title or the next line
+		// would be taken as the destination
+		"[l][r]\n\n[r]: <>\n",
+		"[l][r]\n\n[r]: <> \"t\"\n",
+		"[l][r]\n\n[r]: <>\n[s]: /v\n\n[m][s]\n",
+		"[l][r]\n\n[r]: <>\n\n/x\n",
 	}
 	for name, newParser := range testParsers {
 		t.Run(name, func(t *testing.T) {
@@ -345,7 +351,6 @@ func TestRenderLinkDestinations(t *testing.T) {
 		`[l](/a&amp;amp;b)`,
 		`![i](/a&amp;amp;b)`,
 		"[l][r]\n\n[r]: /a&amp;amp;b\n",
-		"[l][r]\n\n[r]: <>\n",
 	} {
 		testSameHTMLLinkModes(t, parser.NewCommonMark, source)
 	}

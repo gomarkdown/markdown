@@ -1211,16 +1211,10 @@ func (r *Renderer) RenderNode(w io.Writer, node ast.Node, entering bool) ast.Wal
 			r.outs(w, "]: ")
 			r.outs(w, refTarget(node))
 			r.outs(w, "\n")
-			// the legacy parser would take the next line as the destination,
-			// and both parsers would take a line such as "(note)" or
-			// "\"quote\"" that starts a paragraph or a definition term as
-			// the title
-			var beforeText bool
+			// both parsers would take a line such as "(note)" or "\"quote\""
+			// that starts a paragraph or a definition term as the title
 			switch ast.GetNextNode(node).(type) {
 			case *ast.Paragraph, *ast.List:
-				beforeText = true
-			}
-			if beforeText || len(node.Destination) == 0 && !isCommonMarkDoc(node) {
 				r.outs(w, "\n")
 			}
 		}

@@ -88,6 +88,11 @@ func refTarget(ref *ast.ReferenceDefinition) string {
 		return linkTarget(ref.Destination, ref.Title, ref, false)
 	}
 	target := string(ref.Destination)
+	if target == "" {
+		// written as nothing, the title or the next line would be taken as
+		// the destination
+		target = "<>"
+	}
 	if len(ref.Title) != 0 {
 		target += " " + quoteTitle(ref.Title, false, false)
 	}
