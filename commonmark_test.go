@@ -514,7 +514,8 @@ func TestCommonMarkReferenceParagraphBoundaries(t *testing.T) {
 		{"[a]:\n<span>\n\n[a]\n", "<p><a href=\"span\">a</a></p>\n"},
 		// Lazy continuation lines cannot be setext underlines, so they remain paragraph text.
 		{"> [a]:\n=\n\n[a]\n", "<blockquote>\n</blockquote>\n<p><a href=\"=\">a</a></p>\n"},
-		{"> [a]:\n-\n\n[a]\n", "<blockquote>\n</blockquote>\n<p><a href=\"-\">a</a></p>\n"},
+		// An empty list item is not lazy text: it closes the quote and starts a list.
+		{"> [a]:\n-\n\n[a]\n", "<blockquote>\n<p>[a]:</p>\n</blockquote>\n<ul>\n<li></li>\n</ul>\n<p>[a]</p>\n"},
 		// Multi-line labels cannot cross setext underlines or interrupting blocks.
 		{"[\n-\n]: /url\n", "<h2>[</h2>\n<p>]: /url</p>\n"},
 		{"[\n> q\n]: /url\n", "<p>[</p>\n<blockquote>\n<p>q\n]: /url</p>\n</blockquote>\n"},
@@ -542,5 +543,32 @@ func TestCommonMarkReferenceParagraphBoundaries(t *testing.T) {
 	want := "<p>[a]:</p>\n\n<table>\n<thead>\n<tr>\n<th>a</th>\n<th>b</th>\n</tr>\n</thead>\n\n<tbody>\n<tr>\n<td>x</td>\n<td>y</td>\n</tr>\n</tbody>\n</table>\n<p>[a]</p>\n"
 	if got := string(ToHTML([]byte(input), p, nil)); got != want {
 		t.Errorf("tables input %q:\nwant: %q\n got: %q", input, want, got)
+	}
+}
+
+// A line without the quote marker that starts a list item closes the quote:
+// the item does not interrupt the paragraph, so the rule that an empty item or
+// one numbered other than 1 cannot do so does not make the line lazy text.
+func TestCommonMarkListItemAfterBlockQuote(t *testing.T) {
+	for _, tc := range []struct{ input, want string }{
+		// an item numbered other than 1 starts a list after the quote
+		{"> foo\n2. bar\n", "<blockquote>\n<p>foo</p>\n</blockquote>\n<ol start=\"2\">\n<li>bar</li>\n</ol>\n"},
+		{"> foo\n2) bar\n", "<blockquote>\n<p>foo</p>\n</blockquote>\n<ol start=\"2\">\n<li>bar</li>\n</ol>\n"},
+		// so does an empty item
+		{"> foo\n-\n", "<blockquote>\n<p>foo</p>\n</blockquote>\n<ul>\n<li></li>\n</ul>\n"},
+		{"> foo\n- \nbar\n", "<blockquote>\n<p>foo</p>\n</blockquote>\n<ul>\n<li></li>\n</ul>\n<p>bar</p>\n"},
+		// after nested quotes too
+		{"> > foo\n0. bar\n", "<blockquote>\n<blockquote>\n<p>foo</p>\n</blockquote>\n</blockquote>\n<ol start=\"0\">\n<li>bar</li>\n</ol>\n"},
+		// the item does not join a list inside the quote
+		{"> - a\n-\n", "<blockquote>\n<ul>\n<li>a</li>\n</ul>\n</blockquote>\n<ul>\n<li></li>\n</ul>\n"},
+		{"> - a\n> - b\n*\n", "<blockquote>\n<ul>\n<li>a</li>\n<li>b</li>\n</ul>\n</blockquote>\n<ul>\n<li></li>\n</ul>\n"},
+		// a lazy line of an enclosing quote stays lazy
+		{"> 1. > a\n    14. b\n", "<blockquote>\n<ol>\n<li>\n<blockquote>\n<p>a\n14. b</p>\n</blockquote>\n</li>\n</ol>\n</blockquote>\n"},
+		// an indented marker is still lazy text
+		{"> foo\n    - bar\n", "<blockquote>\n<p>foo\n- bar</p>\n</blockquote>\n"},
+	} {
+		if got := string(ToHTML([]byte(tc.input), parser.NewCommonMark(), nil)); got != tc.want {
+			t.Errorf("input %q: want %q, got %q", tc.input, tc.want, got)
+		}
 	}
 }
