@@ -312,6 +312,9 @@ func TestRenderRoundTrips(t *testing.T) {
 		"\\\n00\n",         // hard line break at the start of a paragraph
 		"* *\n\t*\n",       // * * * would be a thematic break
 		"0  \n0\n-\n",      // multi-line setext heading
+		"a\\\n\\===\n",     // escaped setext underline after a hard line break
+		"a  \n    ===\n",   // and one too indented to be an underline
+		"> a\\\n===\n",     // and one in a lazy continuation line
 		"<A0:\x7f>\n",      // control character in a destination
 		"[x](<a\x01b>)\n",  //
 		"~~~.\n",           // . is the language

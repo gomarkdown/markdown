@@ -648,7 +648,7 @@ func isAtLineStart(text *ast.Text) bool {
 
 // blockMarkerIndex returns the index of the character to escape so that text at
 // the start of a line doesn't start a block, or -1 if there's no such character.
-func blockMarkerIndex(text []byte) int {
+func blockMarkerIndex(text []byte, commonMark bool) int {
 	i := textutil.SkipChar(text, 0, ' ')
 	if i == len(text) {
 		return -1
@@ -660,6 +660,12 @@ func blockMarkerIndex(text []byte) int {
 	case '+', '-':
 		// a list item or a setext heading underline or a horizontal rule
 		if first+1 == len(text) || text[first+1] == ' ' || len(bytes.Trim(text[first:], string(c)+" ")) == 0 {
+			return first
+		}
+		return -1
+	case '=':
+		// a setext heading underline. The legacy parser has no escape for =.
+		if commonMark && len(bytes.Trim(text[first:], "= ")) == 0 {
 			return first
 		}
 		return -1
@@ -704,7 +710,7 @@ func isWordChar(c byte) bool {
 func escapeText(clean []byte, text *ast.Text) []byte {
 	marker := -1
 	if isAtLineStart(text) {
-		marker = blockMarkerIndex(clean)
+		marker = blockMarkerIndex(clean, isCommonMarkDoc(text))
 	}
 	res := make([]byte, 0, len(clean))
 	last := len(clean) - 1
