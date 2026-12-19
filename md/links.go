@@ -159,17 +159,24 @@ func footerLinkLabel(text []byte) string {
 }
 
 // normalizeLabel returns the form in which labels are compared by parsers.
-func normalizeLabel(label string) string {
+func normalizeLabel(label string, commonMark bool) string {
+	if commonMark {
+		return textutil.CommonMarkLabel(label)
+	}
 	return strings.ToLower(strings.Join(strings.Fields(label), " "))
 }
 
-// reserveDefinedLabels records labels of definitions already in the document, as
-// the first definition of a label is the one that counts.
+// reserveDefinedLabels records the definitions that the parser will use.
+// CommonMark takes the first definition of a label, the legacy parser the last.
 func (r *Renderer) reserveDefinedLabels(doc ast.Node) {
 	r.footerLabels = map[string]string{}
+	commonMark := isCommonMarkDoc(doc)
 	ast.WalkFunc(doc, func(node ast.Node, entering bool) ast.WalkStatus {
 		if ref, ok := node.(*ast.ReferenceDefinition); ok && entering {
-			r.footerLabels[normalizeLabel(string(ref.Label))] = refTarget(ref)
+			key := normalizeLabel(string(ref.Label), commonMark)
+			if _, exists := r.footerLabels[key]; !commonMark || !exists {
+				r.footerLabels[key] = refTarget(ref)
+			}
 		}
 		return ast.GoToNext
 	})
@@ -177,10 +184,10 @@ func (r *Renderer) reserveDefinedLabels(doc ast.Node) {
 
 // uniqueFooterLabel returns a label based on label that refers to target, adding
 // a definition to the footer unless there already is one.
-func (r *Renderer) uniqueFooterLabel(label, target string) string {
+func (r *Renderer) uniqueFooterLabel(label, target string, commonMark bool) string {
 	unique := label
 	for i := 2; ; i++ {
-		existing, ok := r.footerLabels[normalizeLabel(unique)]
+		existing, ok := r.footerLabels[normalizeLabel(unique, commonMark)]
 		if ok && existing == target {
 			return unique
 		}
@@ -189,7 +196,7 @@ func (r *Renderer) uniqueFooterLabel(label, target string) string {
 		}
 		unique = label + "-" + strconv.Itoa(i)
 	}
-	textutil.MapSet(&r.footerLabels, normalizeLabel(unique), target)
+	textutil.MapSet(&r.footerLabels, normalizeLabel(unique, commonMark), target)
 	textutil.MapSet(&r.linkcache, "["+unique+"]: "+target, true)
 	return unique
 }
@@ -198,7 +205,7 @@ func (r *Renderer) uniqueFooterLabel(label, target string) string {
 func (r *Renderer) footerLink(w io.Writer, node *ast.Link) {
 	text := r.appendChildren(nil, node)
 	target := linkTarget(node.Destination, node.Title, node, false)
-	label := r.uniqueFooterLabel(footerLinkLabel(text), target)
+	label := r.uniqueFooterLabel(footerLinkLabel(text), target, isCommonMarkDoc(node))
 
 	r.outs(w, "[")
 	r.out(w, text)
