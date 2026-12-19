@@ -696,6 +696,8 @@ func TestRenderLinksInFooterLabelCollisions(t *testing.T) {
 		"[STRASSE](x) and [t][Straße]\n\n[Straße]: /z\n",
 		"[a]: /one\n[A]: /two\n\n[a](/two)\n",
 		"[Straße]: /one\n[STRASSE]: /two\n\n[Straße](/two)\n",
+		"[a  b]: /x\n\n[a b](/x)\n",
+		"[a  b]: /x\n\n[a b](/y)\n",
 		"[a](x) [a](y)\n",
 		"[a](x) [A](y) [a](x) [a](y)\n",
 		"[a](x \"t\") [a](x)\n",

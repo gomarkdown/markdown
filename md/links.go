@@ -163,7 +163,8 @@ func normalizeLabel(label string, commonMark bool) string {
 	if commonMark {
 		return textutil.CommonMarkLabel(label)
 	}
-	return strings.ToLower(strings.Join(strings.Fields(label), " "))
+	// the legacy parser lowercases a label without collapsing its whitespace
+	return strings.ToLower(label)
 }
 
 // reserveDefinedLabels records the definitions that the parser will use.
