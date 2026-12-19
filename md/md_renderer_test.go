@@ -691,6 +691,11 @@ func TestRenderShortcutReferenceBeforeLink(t *testing.T) {
 func TestRenderLinksInFooterLabelCollisions(t *testing.T) {
 	footer := WithRenderInFooter(true)
 	for _, source := range []string{
+		"[Straße](x) [STRASSE](y)\n",
+		"[Straße](x) [STRASSE](x)\n",
+		"[STRASSE](x) and [t][Straße]\n\n[Straße]: /z\n",
+		"[a]: /one\n[A]: /two\n\n[a](/two)\n",
+		"[Straße]: /one\n[STRASSE]: /two\n\n[Straße](/two)\n",
 		"[a](x) [a](y)\n",
 		"[a](x) [A](y) [a](x) [a](y)\n",
 		"[a](x \"t\") [a](x)\n",
@@ -704,6 +709,10 @@ func TestRenderLinksInFooterLabelCollisions(t *testing.T) {
 			})
 		}
 	}
+
+	// CommonMark treats a non-breaking space as part of the label.
+	testSameHTML(t, parser.NewCommonMark, "[a\u00a0b](x) [a b](x)\n", footer)
+
 	input := testLegacyParser().Parse([]byte("[a](x) [a](y) [a](x)\n"))
 	testRendering(t, input, "[a][] [a][a-2] [a]\n\n\n[a-2]: y\n[a]: x\n", footer)
 
