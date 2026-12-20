@@ -620,6 +620,8 @@ func TestRenderListItemBlocks(t *testing.T) {
 			})
 		}
 	}
+	testSameHTML(t, parser.NewCommonMark, "1. Build\n   ***\n   Test\n")
+	testSameHTML(t, parser.NewCommonMark, "* a\n  ___\n* b\n")
 	testSameHTML(t, parser.NewCommonMark, "100. a\n\n     b\n")
 }
 
