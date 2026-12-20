@@ -389,6 +389,11 @@ func (r *Renderer) renderBlocks(node ast.Node, tight bool) []byte {
 		if prev != nil {
 			_, prevIsPara := prev.(*ast.Paragraph)
 			_, isPara := child.(*ast.Paragraph)
+			// In a tight list, --- directly after a paragraph would turn
+			// it into a setext heading. A blank line would loosen the list.
+			if _, rule := child.(*ast.HorizontalRule); tight && prevIsPara && rule && bytes.Equal(block, []byte("---")) {
+				block = []byte("***")
+			}
 			_, prevIsDef := prev.(*ast.ReferenceDefinition)
 			// In a tight list item the paragraph after a reference
 			// definition follows on the next line, where a leading (, " or '
