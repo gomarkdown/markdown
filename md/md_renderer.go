@@ -389,11 +389,6 @@ func (r *Renderer) renderBlocks(node ast.Node, tight bool) []byte {
 		if prev != nil {
 			_, prevIsPara := prev.(*ast.Paragraph)
 			_, isPara := child.(*ast.Paragraph)
-			// In a tight list, --- directly after a paragraph would turn
-			// it into a setext heading. A blank line would loosen the list.
-			if _, rule := child.(*ast.HorizontalRule); tight && prevIsPara && rule && bytes.Equal(block, []byte("---")) {
-				block = []byte("***")
-			}
 			_, prevIsDef := prev.(*ast.ReferenceDefinition)
 			// In a tight list item the paragraph after a reference
 			// definition follows on the next line, where a leading (, " or '
@@ -1234,12 +1229,19 @@ func (r *Renderer) RenderNode(w io.Writer, node ast.Node, entering bool) ast.Wal
 	case *ast.Aside:
 		return r.prefixedBlock(w, node, entering, "A> ")
 	case *ast.HorizontalRule:
-		// - --- would be a thematic break itself
-		if item, ok := node.Parent.(*ast.ListItem); ok && item.ListFlags&(ast.ListTypeOrdered|ast.ListTypeDefinition|ast.ListTypeTerm) == 0 && bulletChar(item) == '-' {
-			r.outs(w, "***\n\n")
-		} else {
-			r.outs(w, "---\n\n")
+		rule := "---"
+		if item, ok := node.Parent.(*ast.ListItem); ok {
+			list, _ := item.Parent.(*ast.List)
+			_, afterPara := ast.GetPrevNode(node).(*ast.Paragraph)
+			// - --- would be a thematic break itself, and a tight item puts
+			// the rule right after a paragraph, where --- would be a setext
+			// heading underline
+			if item.ListFlags&(ast.ListTypeOrdered|ast.ListTypeDefinition|ast.ListTypeTerm) == 0 && bulletChar(item) == '-' ||
+				afterPara && list != nil && list.Tight {
+				rule = "***"
+			}
 		}
+		r.outs(w, rule+"\n\n")
 	case *ast.Hardbreak:
 		// CommonMark strips trailing spaces from a line that starts a paragraph,
 		// and the legacy parser from a line with nothing else on it
