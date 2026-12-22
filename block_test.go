@@ -263,6 +263,31 @@ func TestDefinitionListWithFencedCodeBlock(t *testing.T) {
 	doTestsBlock(t, "DefinitionListWithFencedCodeBlock.tests", parser.FencedCode|parser.DefinitionLists)
 }
 
+// The code loses the indentation of the fence and keeps its own.
+func TestFencedCodeInListItemIndentation(t *testing.T) {
+	doTestsParam(t, []string{
+		"- a\n  ```py\n  if x:\n    y()\n  ```\n",
+		"<ul>\n<li>a\n\n<pre><code class=\"language-py\">if x:\n  y()\n</code></pre>\n</li>\n</ul>\n",
+
+		"1. a\n   ```\n   x\n\n       y\n   ```\n2. b\n",
+		"<ol>\n<li>a\n\n<pre><code>x\n\n    y\n</code></pre>\n</li>\n<li>b</li>\n</ol>\n",
+
+		"- a\n\t```\n\tx\n\t\ty\n\t```\n",
+		"<ul>\n<li>a\n\n<pre><code>x\n\ty\n</code></pre>\n</li>\n</ul>\n",
+
+		// a line with less indentation than the fence
+		"- a\n  ```\n x\n  y\n  ```\n",
+		"<ul>\n<li>a\n\n<pre><code>x\ny\n</code></pre>\n</li>\n</ul>\n",
+
+		// the closing fence has more indentation than the opening one
+		"- a\n  ```\n  x\n      ```\n\n    b\n",
+		"<ul>\n<li><p>a</p>\n\n<pre><code>x\n</code></pre>\n<p>b</p></li>\n</ul>\n",
+
+		"- a\n  1. b\n     ```\n     x\n       y\n     ```\n  2. c\n",
+		"<ul>\n<li>a\n\n<ol>\n<li>b\n\n<pre><code>x\n  y\n</code></pre>\n</li>\n<li>c</li>\n</ol></li>\n</ul>\n",
+	}, TestParams{extensions: parser.CommonExtensions})
+}
+
 func TestListWithFencedCodeBlockAndHeader(t *testing.T) {
 	doTestsBlock(t, "ListWithFencedCodeBlockAndHeader.tests", parser.FencedCode)
 }

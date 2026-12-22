@@ -175,6 +175,8 @@ func (p *Parser) listItem(data []byte, flags *ast.ListType) int {
 	// track fenced code blocks inside list items so that lines within
 	// the fence are gathered verbatim (not misinterpreted as list items)
 	fenceMarker := ""
+	// the columns before the opening fence, which the lines inside it lose
+	fenceIndent := 0
 
 gatherlines:
 	for line < len(data) {
@@ -202,10 +204,15 @@ gatherlines:
 					containsBlankLine = false
 					raw.WriteByte('\n')
 				}
+				if fenceMarker != "" {
+					_, codeIndex := listIndent(data[line:i], fenceIndent)
+					chunk = data[line+codeIndex : i]
+				}
 				raw.Write(chunk)
 				line = i
 				continue
 			}
+			fenceIndent = indent
 		}
 
 		definitionItem := p.extensions&DefinitionLists != 0 && dliPrefix(chunk) > 0
