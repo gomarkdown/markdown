@@ -313,7 +313,21 @@ func TestCodeBlock(t *testing.T) {
 			"   int a = 1;\n" +
 			"   ```\n" +
 			"1. This is another item\n",
-		"<ol>\n<li>This is an item\n\n<pre><code class=\"language-java\">\nint a = 1;\n</code></pre>\n</li>\n<li>This is another item</li>\n</ol>\n",
+		"<ol>\n<li>This is an item\n\n<pre><code class=\"language-java\">int a = 1;\n</code></pre>\n</li>\n<li>This is another item</li>\n</ol>\n",
+
+		"- a\n  ```\n  b\n  ```\n",
+		"<ul>\n<li>a\n\n<pre><code>b\n</code></pre>\n</li>\n</ul>\n",
+
+		// spaces after the opening fence
+		"- a\n  ``` go  \n  b\n  ```\n",
+		"<ul>\n<li>a\n\n<pre><code class=\"language-go\">b\n</code></pre>\n</li>\n</ul>\n",
+
+		"- a\n  ``` {go}  \n  b\n  ```\n",
+		"<ul>\n<li>a\n\n<pre><code class=\"language-go\">b\n</code></pre>\n</li>\n</ul>\n",
+
+		// an empty first line is part of the code
+		"- a\n  ```\n\n  b\n  ```\n",
+		"<ul>\n<li>a\n\n<pre><code>\nb\n</code></pre>\n</li>\n</ul>\n",
 	}
 	doTestsInlineParam(t, tests, TestParams{
 		extensions: parser.FencedCode,
@@ -876,8 +890,7 @@ No longer in the footnote
 <p>Paragraph 2</p>
 
 <p>
-<pre><code>
-some code
+<pre><code>some code
 </code></pre>
 </p>
 
