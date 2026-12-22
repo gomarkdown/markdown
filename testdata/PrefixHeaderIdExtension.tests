@@ -30,6 +30,10 @@
 +++
 <h1 id="someid">Header 1</h1>
 +++
+# Header 1 {#someid}	
++++
+<h1 id="someid">Header 1</h1>
++++
 ## Header 2 {#someid}
 +++
 <h2 id="someid">Header 2</h2>
