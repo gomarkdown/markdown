@@ -325,6 +325,10 @@ func TestCodeBlock(t *testing.T) {
 		"- a\n  ``` {go}  \n  b\n  ```\n",
 		"<ul>\n<li>a\n\n<pre><code class=\"language-go\">b\n</code></pre>\n</li>\n</ul>\n",
 
+		// a tab after {go}
+		"- a\n  ```{go}\t\n  b\n  ```\n",
+		"<ul>\n<li>a\n\n<pre><code class=\"language-go\">b\n</code></pre>\n</li>\n</ul>\n",
+
 		// an empty first line is part of the code
 		"- a\n  ```\n\n  b\n  ```\n",
 		"<ul>\n<li>a\n\n<pre><code>\nb\n</code></pre>\n</li>\n</ul>\n",
