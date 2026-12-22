@@ -221,21 +221,31 @@ func (r *Renderer) footerLink(w io.Writer, node *ast.Link) {
 
 // shortcutNeedsBrackets returns true if a shortcut reference [a] needs to be
 // written as [a][] because of what follows: ( would make it an inline link, : a
-// definition, and the legacy parser takes a following [b] as its label even
-// after a space.
+// definition, and the legacy parser takes a following (b) as its destination or
+// [b] as its label even after a space.
 func shortcutNeedsBrackets(node *ast.Link) bool {
+	legacy := !isCommonMarkDoc(node)
 	next := nextNonEmptyNode(node)
-	if text, ok := next.(*ast.Text); ok {
-		if text.Literal[0] == '(' || text.Literal[0] == ':' {
+	if text, ok := next.(*ast.Text); ok && (text.Literal[0] == '(' || text.Literal[0] == ':') {
+		return true
+	}
+	for {
+		switch n := next.(type) {
+		case *ast.Text:
+			if rest := bytes.TrimSpace(n.Literal); len(rest) > 0 {
+				return legacy && rest[0] == '('
+			}
+		case *ast.Hardbreak, *ast.Softbreak:
+			if !legacy {
+				return false
+			}
+		case *ast.Link, *ast.Citation, *ast.CrossReference, *ast.Index:
 			return true
-		}
-		if len(bytes.TrimSpace(text.Literal)) > 0 {
+		default:
 			return false
 		}
-		next = nextNonEmptyNode(text)
+		next = nextNonEmptyNode(next)
 	}
-	_, isLink := next.(*ast.Link)
-	return isLink
 }
 
 // canBeInFooter returns true if the destination of a link can be in a reference
