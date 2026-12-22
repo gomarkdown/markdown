@@ -20,9 +20,15 @@
 +++
 # Header 1 {#someid}}
 +++
+<h1>Header 1 {#someid}}</h1>
++++
+# Header 1 {#someid} trailing
++++
+<h1>Header 1 {#someid} trailing</h1>
++++
+# Header 1 {#someid} ##
++++
 <h1 id="someid">Header 1</h1>
-
-<p>}</p>
 +++
 ## Header 2 {#someid}
 +++
