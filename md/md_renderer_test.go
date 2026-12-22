@@ -690,6 +690,43 @@ func TestRenderShortcutReferenceBeforeLink(t *testing.T) {
 	}
 }
 
+func TestRenderShortcutReferenceBeforeParenthesis(t *testing.T) {
+	for _, source := range []string{
+		"[a][] (b) c\n\n[a]: /x\n",
+		"[a][] b (c)\n\n[a]: /x\n",
+		"[a][]  \n(b)\n\n[a]: /x\n",
+		"[a][]  \n[b]\n\n[a]: /x\n[b]: /y\n",
+	} {
+		for name, p := range testParsers {
+			t.Run(name+" "+source, func(t *testing.T) {
+				testSameHTML(t, p, source)
+			})
+		}
+	}
+	for name, p := range testParsers {
+		t.Run(name+" footer", func(t *testing.T) {
+			testSameHTML(t, p, "[a](/x) (b)\n", WithRenderInFooter(true))
+		})
+	}
+
+	// citations, cross references and index entries of Mmark
+	mmark := func() *parser.Parser { return parser.NewWithExtensions(parser.CommonExtensions | parser.Mmark) }
+	for _, source := range []string{
+		"[a][] (#b)\n\n[a]: /x\n",
+		"[a][](#b)\n\n[a]: /x\n",
+		"[a][] (!b)\n\n[a]: /x\n",
+		"[a][] [@b]\n\n[a]: /x\n",
+	} {
+		t.Run("mmark "+source, func(t *testing.T) { testSameHTML(t, mmark, source) })
+	}
+
+	// the brackets are only there when they are needed
+	testRendering(t, parser.NewCommonMark().Parse([]byte("[a](/x) (b)\n")), "[a] (b)\n\n\n[a]: /x\n", WithRenderInFooter(true))
+	testRendering(t, testLegacyParser().Parse([]byte("[a][] (b)\n\n[a]: /x\n")), "[a][] (b)\n\n[a]: /x\n")
+	testRendering(t, testLegacyParser().Parse([]byte("[a][]\n(b)\n\n[a]: /x\n")), "[a][] (b)\n\n[a]: /x\n")
+	testRendering(t, testLegacyParser().Parse([]byte("[a][] b (c)\n\n[a]: /x\n")), "[a] b (c)\n\n[a]: /x\n")
+}
+
 func TestRenderLinksInFooterLabelCollisions(t *testing.T) {
 	footer := WithRenderInFooter(true)
 	for _, source := range []string{
