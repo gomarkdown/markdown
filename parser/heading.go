@@ -70,15 +70,29 @@ func findBraceID(data []byte, from, end int) (j, k int) {
 	return j, k
 }
 
+// isHeadingIDTrailer reports whether data, the part of a heading line after
+// a {#id}, contains only spaces and closing '#' markers.
+func isHeadingIDTrailer(data []byte) bool {
+	for _, c := range data {
+		if c != ' ' && c != '#' {
+			return false
+		}
+	}
+	return true
+}
+
 func (p *Parser) parseHeadingContent(data []byte, i, end int) (id string, contentEnd, skip int) {
 	skip = end
 	if p.extensions&HeadingIDs != 0 {
 		j, k := findBraceID(data, i, end)
-		// extract heading id iff found
-		if j < end && k < end {
+		// Extract the heading id only when the {#id} ends the heading,
+		// allowing trailing spaces and closing '#' markers after it.
+		// A {#...} followed by other text is part of the heading text;
+		// treating it as an id would drop the rest of the line from the
+		// heading and reparse it as a separate block.
+		if j < end && k < end && isHeadingIDTrailer(data[k+1:end]) {
 			id = string(data[j+2 : k])
 			end = j
-			skip = k + 1
 			end = textutil.BackChar(data, end, ' ')
 		}
 	}
