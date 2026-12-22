@@ -235,6 +235,26 @@ func TestFencedCodeBlock(t *testing.T) {
 	doTestsBlock(t, "FencedCodeBlock.tests", parser.FencedCode)
 }
 
+// A line that starts with a code span of three backticks opens no fence, so
+// the text up to the next fence isn't code.
+func TestCodeSpanAtLineStartIsNotFence(t *testing.T) {
+	const fenced = "\n\ntext\n\n```\nx\n```\n"
+	const rest = "\n\n<p>text</p>\n\n<pre><code>x\n</code></pre>\n"
+	doTestsParam(t, []string{
+		"```foo``` bar" + fenced,
+		"<p><code>foo</code> bar</p>" + rest,
+
+		"a\n```foo``` bar" + fenced,
+		"<p>a\n<code>foo</code> bar</p>" + rest,
+
+		"- a\n```foo``` bar\n- b\n",
+		"<ul>\n<li>a\n<code>foo</code> bar</li>\n<li>b</li>\n</ul>\n",
+
+		"> ```foo``` bar\n>\n> ```\n> x\n> ```\n",
+		"<blockquote>\n<p><code>foo</code> bar</p>\n\n<pre><code>x\n</code></pre>\n</blockquote>\n",
+	}, TestParams{extensions: parser.CommonExtensions})
+}
+
 func TestFencedCodeInsideBlockquotes(t *testing.T) {
 	doTestsBlock(t, "FencedCodeInsideBlockquotes.tests", parser.FencedCode)
 }

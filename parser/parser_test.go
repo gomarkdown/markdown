@@ -84,6 +84,19 @@ func TestIsFenceLine(t *testing.T) {
 			wantMarker:      "```",
 			wantSyntax:      "go",
 		},
+		{
+			data: []byte("```go``` is a code span\n"),
+		},
+		{
+			data: []byte("``` {`} ```\n"),
+		},
+		{
+			data:            []byte("~~~ `go`\n"),
+			syntaxRequested: true,
+			wantEnd:         9,
+			wantMarker:      "~~~",
+			wantSyntax:      "`go`",
+		},
 	}
 
 	for _, test := range tests {
