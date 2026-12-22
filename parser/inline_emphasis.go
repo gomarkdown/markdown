@@ -107,7 +107,7 @@ func helperFindEmphChar(p *Parser, data []byte, c byte) int {
 	base := len(p.brackets.data) - len(data)
 
 	for i < len(data) {
-		for i < len(data) && data[i] != c && data[i] != '`' && data[i] != '[' {
+		for i < len(data) && data[i] != c && data[i] != '`' && data[i] != '[' && data[i] != '<' {
 			i++
 		}
 		if i >= len(data) {
@@ -123,7 +123,22 @@ func helperFindEmphChar(p *Parser, data []byte, c byte) int {
 			return i
 		}
 
-		if data[i] == '`' {
+		if data[i] == '<' {
+			// skip an autolink, which leftAngle turns into a link, so that
+			// emphasis doesn't end inside its URL. Look only up to the next
+			// '<', so that many '<' without a '>' don't each scan to the end
+			// of the buffer. That misses an autolink with a '<' in it, which
+			// CommonMark doesn't allow anyway.
+			limit := len(data)
+			if k := bytes.IndexByte(data[i+1:], '<'); k >= 0 {
+				limit = i + 1 + k
+			}
+			if altype, end := tagLength(data[i:limit]); altype != notAutolink && end > 0 {
+				i += end
+			} else {
+				i++
+			}
+		} else if data[i] == '`' {
 			// skip a code span
 			tmpI := 0
 			i++

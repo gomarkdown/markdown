@@ -182,6 +182,18 @@ func TestGHSA_h7w2_xgxh_p66q_UnmatchedEmphasisBrackets(t *testing.T) {
 	parseWithShortTimeout(t, input)
 }
 
+// helperFindEmphChar skips autolinks. Looking for one must not scan to the
+// end of the buffer for every '<' that nothing closes.
+func TestEmphasisUnclosedAutolinks(t *testing.T) {
+	const n = 64 * 1024
+	for _, input := range []string{
+		"_a " + strings.Repeat("<xyz:", n),
+		"**a " + strings.Repeat("<a@b", n),
+	} {
+		parseWithShortTimeout(t, input)
+	}
+}
+
 // GHSA-c9jw-c68c-f39j: findHTMLCloseTag scanned to the end of the buffer for
 // every unclosed block-level HTML tag, which is quadratic.
 func TestGHSA_c9jw_c68c_f39j_UnclosedHTMLBlocks(t *testing.T) {

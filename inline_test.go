@@ -92,6 +92,23 @@ func TestNoIntraEmphasis(t *testing.T) {
 
 		"_a [b](c_) d_\n",
 		"<p><em>a <a href=\"c_\">b</a> d</em></p>\n",
+
+		// or into an autolink
+		"_a b_c <https://x.org/d_e_/f> g_\n",
+		"<p><em>a b_c <a href=\"https://x.org/d_e_/f\">https://x.org/d_e_/f</a> g</em></p>\n",
+
+		"_a <https://x.org/d_/e> g_\n",
+		"<p><em>a <a href=\"https://x.org/d_/e\">https://x.org/d_/e</a> g</em></p>\n",
+
+		"_a <b@c_d_.org> e_\n",
+		"<p><em>a <a href=\"mailto:b@c_d_.org\">b@c_d_.org</a> e</em></p>\n",
+
+		// a '<' that doesn't start an autolink is text
+		"_a < b_ c\n",
+		"<p><em>a &lt; b</em> c</p>\n",
+
+		"_a <b c_ d\n",
+		"<p><em>a &lt;b c</em> d</p>\n",
 	}
 	doTestsInlineParam(t, tests, TestParams{extensions: parser.NoIntraEmphasis})
 }
