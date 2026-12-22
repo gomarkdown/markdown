@@ -138,6 +138,10 @@ func codeSpan(p *Parser, data []byte, offset int) (int, ast.Node) {
 				FenceChar:   '`',
 				FenceLength: nb,
 			}
+			// the code starts on the line after the opening fence
+			if eol := textutil.SkipChar(data, i, ' '); textutil.ByteAt(data, eol, '\n') {
+				i = eol + 1
+			}
 			codeblock.Literal = data[i:fEnd]
 			return end, codeblock
 		}
