@@ -2,6 +2,7 @@ package parser
 
 import (
 	"bytes"
+	"unicode/utf8"
 
 	"github.com/gomarkdown/markdown/ast"
 	"github.com/gomarkdown/markdown/internal/textutil"
@@ -17,6 +18,7 @@ func emphasis(p *Parser, data []byte, offset int) (int, ast.Node) {
 			return 0, nil
 		}
 	}
+	inWord := !atWordBoundary(data[:offset])
 	data = data[offset:]
 	c := data[0]
 
@@ -45,7 +47,7 @@ func emphasis(p *Parser, data []byte, offset int) (int, ast.Node) {
 		if c == '~' {
 			return 0, nil
 		}
-		ret, node := helperEmphasis(p, data[1:], c)
+		ret, node := helperEmphasis(p, data[1:], c, inWord)
 		if ret == 0 {
 			return 0, nil
 		}
@@ -69,7 +71,7 @@ func emphasis(p *Parser, data []byte, offset int) (int, ast.Node) {
 		if c == '~' || IsSpace(data[3]) {
 			return 0, nil
 		}
-		ret, node := helperTripleEmphasis(p, data, 3, c)
+		ret, node := helperTripleEmphasis(p, data, 3, c, inWord)
 		if ret == 0 {
 			return 0, nil
 		}
@@ -78,6 +80,23 @@ func emphasis(p *Parser, data []byte, offset int) (int, ast.Node) {
 	}
 
 	return 0, nil
+}
+
+// linkDestinationEnd returns the index after a link destination (a) at data[i],
+// or 0 if there isn't one or it isn't a single word.
+func linkDestinationEnd(data []byte, i int) int {
+	if data[i] != '(' {
+		return 0
+	}
+	for i++; i < len(data) && !IsSpace(data[i]); i++ {
+		switch data[i] {
+		case '(', '[':
+			return 0
+		case ')':
+			return i + 1
+		}
+	}
+	return 0
 }
 
 func helperFindEmphChar(p *Parser, data []byte, c byte) int {
@@ -147,6 +166,10 @@ func helperFindEmphChar(p *Parser, data []byte, c byte) int {
 				}
 				continue
 			}
+			if end := linkDestinationEnd(data, i); end > 0 {
+				i = end
+				continue
+			}
 			cc := data[i]
 			i++
 			for i < len(data) && data[i] != cc {
@@ -164,7 +187,19 @@ func helperFindEmphChar(p *Parser, data []byte, c byte) int {
 	return 0
 }
 
-func helperEmphasis(p *Parser, data []byte, c byte) (int, ast.Node) {
+// atWordBoundary returns true if what comes after data is not inside a word:
+// data is empty or ends with a space or punctuation.
+func atWordBoundary(data []byte) bool {
+	if len(data) == 0 || IsSpace(data[len(data)-1]) {
+		return true
+	}
+	_, size := utf8.DecodeLastRune(data)
+	return IsPunctuation2(data[len(data)-size:])
+}
+
+// helperEmphasis parses single emphasis, data starts after its opener. inWord
+// is true if the opener is inside a word.
+func helperEmphasis(p *Parser, data []byte, c byte, inWord bool) (int, ast.Node) {
 	i := 0
 
 	// skip two symbols if coming from emph3, as it detected a double emphasis case
@@ -198,9 +233,15 @@ func helperEmphasis(p *Parser, data []byte, c byte) (int, ast.Node) {
 			if p.extensions&NoIntraEmphasis != 0 {
 				rest := data[i+1:]
 				if !(len(rest) == 0 || IsSpace(rest[0]) || IsPunctuation2(rest)) {
-					if length == 0 {
+					// After punctuation it can open emphasis, so what is before
+					// it is not closed: _a (_b_. Inside a word it is text, but
+					// an opener that is inside a word too doesn't get past it.
+					if inWord || atWordBoundary(data[:i]) {
+						// others can, so this is not a failure to remember
+						searches.found()
 						return 0, nil
 					}
+					i++
 					continue
 				}
 			}
@@ -312,7 +353,7 @@ func hasTrailingEmphOpener(data []byte, c byte) bool {
 		last+1 < len(data) && !IsSpace(data[last+1])
 }
 
-func helperTripleEmphasis(p *Parser, data []byte, offset int, c byte) (int, ast.Node) {
+func helperTripleEmphasis(p *Parser, data []byte, offset int, c byte, inWord bool) (int, ast.Node) {
 	i := 0
 	origData := data
 	data = data[offset:]
@@ -339,7 +380,7 @@ func helperTripleEmphasis(p *Parser, data []byte, offset int, c byte) (int, ast.
 			return i + 3, strong
 		case i+1 < len(data) && data[i+1] == c:
 			// double symbol found, hand over to emph1
-			length, node := helperEmphasis(p, origData[offset-2:], c)
+			length, node := helperEmphasis(p, origData[offset-2:], c, inWord)
 			if length == 0 {
 				return 0, nil
 			}
