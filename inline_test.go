@@ -39,6 +39,63 @@ func TestBug309(t *testing.T) {
 	doTestsInlineParam(t, tests, p)
 }
 
+func TestNoIntraEmphasis(t *testing.T) {
+	var tests = []string{
+		"_a_\n",
+		"<p><em>a</em></p>\n",
+
+		"_snake_case_\n",
+		"<p><em>snake_case</em></p>\n",
+
+		"_a b_c d_ e\n",
+		"<p><em>a b_c d</em> e</p>\n",
+
+		"_a_b_c_ d\n",
+		"<p><em>a_b_c</em> d</p>\n",
+
+		"*a*b*\n",
+		"<p><em>a*b</em></p>\n",
+
+		"**_a_b c_**\n",
+		"<p><strong><em>a_b c</em></strong></p>\n",
+
+		"***a_b c***\n",
+		"<p><strong><em>a_b c</em></strong></p>\n",
+
+		"a_b_c\n",
+		"<p>a_b_c</p>\n",
+
+		// nothing closes it
+		"_a_b\n",
+		"<p>_a_b</p>\n",
+
+		// after punctuation it opens emphasis
+		"_a (_b_) c\n",
+		"<p>_a (<em>b</em>) c</p>\n",
+
+		"_a “_b_” c\n",
+		"<p>_a “<em>b</em>” c</p>\n",
+
+		// one inside a word doesn't reach past the next one
+		"a_b “_c_”\n",
+		"<p>a_b “<em>c</em>”</p>\n",
+
+		"a_b [c](/d_e_/f)\n",
+		"<p>a_b <a href=\"/d_e_/f\">c</a></p>\n",
+
+		"a_b ![c](d_e_.png)\n",
+		"<p>a_b <img src=\"d_e_.png\" alt=\"c\" /></p>\n",
+
+		// or into the destination of a link
+		"_a_b [c](d_e_) f_\n",
+		"<p><em>a_b <a href=\"d_e_\">c</a> f</em></p>\n",
+
+		"_a [b](c_) d_\n",
+		"<p><em>a <a href=\"c_\">b</a> d</em></p>\n",
+	}
+	doTestsInlineParam(t, tests, TestParams{extensions: parser.NoIntraEmphasis})
+}
+
 func TestReferenceOverride(t *testing.T) {
 	var tests = []string{
 		"test [ref1][]\n",
