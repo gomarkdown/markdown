@@ -690,6 +690,23 @@ func TestRenderShortcutReferenceBeforeLink(t *testing.T) {
 	}
 }
 
+// A fence on the first line of an item starts at the indent of the lines
+// after it, so the code keeps its own indentation.
+func TestRenderListItemStartingWithFence(t *testing.T) {
+	for _, source := range []string{
+		"- ```yaml\n  - name: a\n    value: b\n  ```\n- next\n",
+		"1. ```\n   x\n     y\n   ```\n2. b\n",
+		"- ~~~\n  x\n  ~~~\n\n- b\n",
+	} {
+		for name, p := range testParsers {
+			t.Run(name+" "+source, func(t *testing.T) {
+				testSameHTML(t, p, source)
+			})
+		}
+	}
+	testRendering(t, testLegacyParser().Parse([]byte("- ```\n  x\n  ```\n")), "-   ```\n    x\n    ```\n\n")
+}
+
 func TestRenderShortcutReferenceBeforeParenthesis(t *testing.T) {
 	for _, source := range []string{
 		"[a][] (b) c\n\n[a]: /x\n",

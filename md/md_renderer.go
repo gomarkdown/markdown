@@ -518,6 +518,11 @@ func (r *Renderer) listItem(w io.Writer, node *ast.ListItem, entering bool) ast.
 	}
 	list, _ := node.Parent.(*ast.List)
 	content := r.renderBlocks(node, list != nil && list.Tight)
+	// A fence on the first line starts after the marker, and the lines in
+	// it lose only that many columns, so it must start at the indent too.
+	if len(marker) < indent && (bytes.HasPrefix(content, []byte("```")) || bytes.HasPrefix(content, []byte("~~~"))) {
+		marker += strings.Repeat(" ", indent-len(marker))
+	}
 	r.outs(w, marker)
 	r.out(w, prefixLines(content, strings.Repeat(" ", indent)))
 	r.outs(w, "\n")

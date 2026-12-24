@@ -309,6 +309,17 @@ func TestFencedCodeInListItemIndentation(t *testing.T) {
 
 		"- a\n  1. b\n     ```\n     x\n       y\n     ```\n  2. c\n",
 		"<ul>\n<li>a\n\n<ol>\n<li>b\n\n<pre><code>x\n  y\n</code></pre>\n</li>\n<li>c</li>\n</ol></li>\n</ul>\n",
+
+		// an item that starts with the fence
+		"- ```yaml\n  - name: a\n    value: b\n  ```\n- next\n",
+		"<ul>\n<li>\n<pre><code class=\"language-yaml\">- name: a\n  value: b\n</code></pre>\n</li>\n<li>next</li>\n</ul>\n",
+
+		"1. ```\n   x\n     y\n   ```\n2. b\n",
+		"<ol>\n<li>\n<pre><code>x\n  y\n</code></pre>\n</li>\n<li>b</li>\n</ol>\n",
+
+		// a code span is not a fence
+		"- ```go``` x\n  - y\n",
+		"<ul>\n<li><code>go</code> x\n\n<ul>\n<li>y</li>\n</ul></li>\n</ul>\n",
 	}, TestParams{extensions: parser.CommonExtensions})
 }
 

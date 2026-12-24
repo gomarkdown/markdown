@@ -165,6 +165,18 @@ func (p *Parser) listItem(data []byte, flags *ast.ListType) int {
 	// get working buffer
 	var raw bytes.Buffer
 
+	// track fenced code blocks inside list items so that lines within
+	// the fence are gathered verbatim (not misinterpreted as list items)
+	fenceMarker := ""
+	// the columns before the opening fence, which the lines inside it lose
+	fenceIndent := 0
+	// an item can start with a fence, which then starts after the marker
+	if !isDefinitionList && p.extensions&FencedCode != 0 {
+		if _, marker := isFenceLine(data[line:i], nil, ""); marker != "" {
+			fenceMarker, fenceIndent = marker, line
+		}
+	}
+
 	// put the first line into the working buffer
 	raw.Write(data[line:i])
 	line = i
@@ -172,11 +184,6 @@ func (p *Parser) listItem(data []byte, flags *ast.ListType) int {
 	// process the following lines
 	containsBlankLine := false
 	sublist := 0
-	// track fenced code blocks inside list items so that lines within
-	// the fence are gathered verbatim (not misinterpreted as list items)
-	fenceMarker := ""
-	// the columns before the opening fence, which the lines inside it lose
-	fenceIndent := 0
 
 gatherlines:
 	for line < len(data) {
