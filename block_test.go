@@ -556,6 +556,46 @@ func TestDefinitionNestedFence(t *testing.T) {
 	}, TestParams{extensions: parser.CommonExtensions})
 }
 
+// The first line of an item can start a block quote. The next lines of the quote
+// must be indented to it, or else they end the list.
+func TestListItemStartsWithBlockQuote(t *testing.T) {
+	doTestsParam(t, []string{
+		"- > a\n- next\n",
+		"<ul>\n<li>\n<blockquote>\n<p>a</p>\n</blockquote>\n</li>\n<li>next</li>\n</ul>\n",
+
+		"1. > a\n   > b\n2. next\n",
+		"<ol>\n<li>\n<blockquote>\n<p>a\nb</p>\n</blockquote>\n</li>\n<li>next</li>\n</ol>\n",
+
+		"- > a\n  >\n  > b\n",
+		"<ul>\n<li>\n<blockquote>\n<p>a</p>\n\n<p>b</p>\n</blockquote>\n</li>\n</ul>\n",
+
+		"- > a\n  b\n",
+		"<ul>\n<li>\n<blockquote>\n<p>a\nb</p>\n</blockquote>\n</li>\n</ul>\n",
+
+		"- - > a\n    > b\n- next\n",
+		"<ul>\n<li>\n\n<ul>\n<li>\n<blockquote>\n<p>a\nb</p>\n</blockquote>\n</li>\n</ul></li>\n<li>next</li>\n</ul>\n",
+
+		"100. > a\n     > b\n",
+		"<ol>\n<li>\n<blockquote>\n<p>a\nb</p>\n</blockquote>\n</li>\n</ol>\n",
+
+		"-\t> a\n\t> b\n",
+		"<ul>\n<li>\n<blockquote>\n<p>a\nb</p>\n</blockquote>\n</li>\n</ul>\n",
+
+		"- > ```\n  > x\n  > ```\n",
+		"<ul>\n<li>\n<blockquote>\n<pre><code>x\n</code></pre>\n</blockquote>\n</li>\n</ul>\n",
+
+		"term\n: > a\n  > b\n",
+		"<dl>\n<dt>term</dt>\n<dd>\n<blockquote>\n<p>a\nb</p>\n</blockquote>\n</dd>\n</dl>\n",
+
+		// a quote that is not indented, or follows text, still ends the list
+		"- > a\n> b\n",
+		"<ul>\n<li>\n<blockquote>\n<p>a</p>\n</blockquote>\n</li>\n</ul>\n\n<blockquote>\n<p>b</p>\n</blockquote>\n",
+
+		"- text\n  > a\n",
+		"<ul>\n<li>text</li>\n</ul>\n\n<blockquote>\n<p>a</p>\n</blockquote>\n",
+	}, TestParams{extensions: parser.CommonExtensions})
+}
+
 func TestListWithFencedCodeBlockAndHeader(t *testing.T) {
 	doTestsBlock(t, "ListWithFencedCodeBlockAndHeader.tests", parser.FencedCode)
 }

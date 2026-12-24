@@ -239,12 +239,13 @@ func (p *Parser) listItem(data []byte, flags *ast.ListType) int {
 	fenceNest := 0
 	// parseBlocks is set when the content must be parsed as blocks, even if
 	// the list is tight. Inline parsing turns a ``` fence into code, but it
-	// leaves a ~~~ fence, a heading and a nested item's fence as text.
+	// leaves a ~~~ fence, a heading, a block quote and a nested item's fence
+	// as text.
 	parseBlocks := false
 	// A term of a definition list is a single line, so it has no fence.
 	trackFences := p.extensions&FencedCode != 0 && *flags&ast.ListTypeTerm == 0
-	// the first line can start a fence or a heading after the markers of
-	// nested items, as a later line can
+	// the first line can start a fence, a heading or a block quote after the
+	// markers of nested items
 	first := data[line:i]
 	rest, nestCols := nestedItemPrefixes(first, lineCol)
 	nested := len(rest) < len(first)
@@ -255,6 +256,10 @@ func (p *Parser) listItem(data []byte, flags *ast.ListType) int {
 		}
 	}
 	if len(rest) > 0 && (p.isPrefixHeading(rest) || p.isPrefixSpecialHeading(rest)) {
+		parseBlocks = true
+	}
+	startsWithQuote := quotePrefix(rest) > 0
+	if startsWithQuote {
 		parseBlocks = true
 	}
 	// the column where the content of the item starts
@@ -376,6 +381,13 @@ gatherlines:
 				break gatherlines
 			}
 			*flags |= ast.ListItemContainsBlock
+
+		// the next line of the block quote that the item starts with. It keeps
+		// the columns that a nested item needs.
+		case startsWithQuote && sublist == 0 && !containsBlankLine && quotePrefix(chunk) > 0 && indent >= contentIndent:
+			var pad int
+			pad, chunk = stripColumns(data[line:i], lineCol)
+			raw.WriteString(strings.Repeat(" ", pad))
 
 		case quotePrefix(chunk) > 0 && indent < 4:
 			*flags |= ast.ListItemEndOfList
