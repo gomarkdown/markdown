@@ -184,6 +184,20 @@ func link(p *Parser, data []byte, offset int) (int, ast.Node) {
 				fragment = strconv.AppendInt(fragment, int64(noteID), 10)
 			}
 
+			// Two inline notes with the same text (or the same first
+			// 16 slug characters) would otherwise share a fragment,
+			// and both references would point at the first note.
+			if _, taken := p.refsRecord[string(fragment)]; taken {
+				base := string(fragment)
+				for n := 2; ; n++ {
+					candidate := base + "-" + strconv.Itoa(n)
+					if _, taken := p.refsRecord[candidate]; !taken {
+						fragment = []byte(candidate)
+						break
+					}
+				}
+			}
+
 			ref := &reference{
 				noteID:   noteID,
 				link:     fragment,
