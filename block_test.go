@@ -346,9 +346,36 @@ func TestQuoteTabIndentation(t *testing.T) {
 	}, TestParams{extensions: parser.CommonExtensions})
 }
 
+// The code of a fence on the line of a definition loses the columns before
+// the fence, as in a list item.
+func TestFencedCodeInDefinitionIndentation(t *testing.T) {
+	doTestsParam(t, []string{
+		"Term\n: ```\n  x\n    y\n  ```\n",
+		"<dl>\n<dt>Term</dt>\n<dd>\n<pre><code>x\n  y\n</code></pre>\n</dd>\n</dl>\n",
+
+		"Term\n:   ```\n    x\n      y\n    ```\n",
+		"<dl>\n<dt>Term</dt>\n<dd>\n<pre><code>x\n  y\n</code></pre>\n</dd>\n</dl>\n",
+
+		// a tab after the marker
+		"Term\n:\t```\n\tx\n\t  y\n\t```\n",
+		"<dl>\n<dt>Term</dt>\n<dd>\n<pre><code>x\n  y\n</code></pre>\n</dd>\n</dl>\n",
+
+		// a term that looks like a fence
+		"```\n: x\n",
+		"<dl>\n<dt>```</dt>\n<dd>x</dd>\n</dl>\n",
+	}, TestParams{extensions: parser.CommonExtensions | parser.DefinitionLists})
+}
+
 // The code loses the indentation of the fence and keeps its own.
 func TestFencedCodeInListItemIndentation(t *testing.T) {
 	doTestsParam(t, []string{
+		// a tab after the marker
+		"-\t```\n\tx\n\t  y\n\t```\n",
+		"<ul>\n<li>\n<pre><code>x\n  y\n</code></pre>\n</li>\n</ul>\n",
+
+		"1.\t```\n\tx\n\t  y\n\t```\n",
+		"<ol>\n<li>\n<pre><code>x\n  y\n</code></pre>\n</li>\n</ol>\n",
+
 		"- a\n  ```py\n  if x:\n    y()\n  ```\n",
 		"<ul>\n<li>a\n\n<pre><code class=\"language-py\">if x:\n  y()\n</code></pre>\n</li>\n</ul>\n",
 

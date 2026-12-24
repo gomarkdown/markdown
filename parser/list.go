@@ -183,6 +183,15 @@ func (p *Parser) listItem(data []byte, flags *ast.ListType) int {
 	// find the end of the line
 	line := i
 	i = lineEnd(data, i)
+	// the column of the content, past a tab after the marker
+	lineCol := 0
+	for _, c := range data[:line] {
+		if c == '\t' {
+			lineCol += 4 - lineCol%4
+		} else {
+			lineCol++
+		}
+	}
 
 	// get working buffer
 	var raw bytes.Buffer
@@ -196,15 +205,17 @@ func (p *Parser) listItem(data []byte, flags *ast.ListType) int {
 	// parsed as blocks even if the list is tight. Inline parsing turns only
 	// a ``` fence into code.
 	hasTildeFence := false
+	// A term of a definition list is a single line, so it has no fence.
+	trackFences := p.extensions&FencedCode != 0 && *flags&ast.ListTypeTerm == 0
 	// an item can start with a fence, which then starts after the marker
-	if !isDefinitionList && p.extensions&FencedCode != 0 {
+	if trackFences {
 		if _, marker := isFenceLine(data[line:i], nil, ""); marker != "" {
-			fenceMarker, fenceIndent = marker, line
+			fenceMarker, fenceIndent = marker, lineCol
 			hasTildeFence = marker[0] == '~'
 		}
 	}
 	// the column where the content of the item starts
-	contentIndent := min(line, 4)
+	contentIndent := min(lineCol, 4)
 
 	// put the first line into the working buffer
 	raw.Write(data[line:i])
@@ -230,7 +241,7 @@ gatherlines:
 		chunk := data[line+indentIndex : i]
 
 		opensFence := false
-		if !isDefinitionList && p.extensions&FencedCode != 0 {
+		if trackFences {
 			verbatim, endList := trackListFence(chunk, indent, &fenceMarker)
 			if endList {
 				*flags |= ast.ListItemEndOfList
