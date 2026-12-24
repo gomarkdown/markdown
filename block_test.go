@@ -288,6 +288,36 @@ func TestDefinitionListWithFencedCodeBlock(t *testing.T) {
 }
 
 // The code loses the indentation of the fence and keeps its own.
+func TestIndentedFencedCodeIndentation(t *testing.T) {
+	doTestsParam(t, []string{
+		"  ```\n  x\n    y\n  ```\n",
+		"<pre><code>x\n  y\n</code></pre>\n",
+
+		"   ~~~ py\n   if x:\n       y()\n   ~~~\n",
+		"<pre><code class=\"language-py\">if x:\n    y()\n</code></pre>\n",
+
+		// a line with less indentation than the fence, and an empty one
+		"   ```\n x\n\n   y\n```\n",
+		"<pre><code>x\n\ny\n</code></pre>\n",
+
+		// a tab keeps the columns past the fence
+		"  ```\n  x\n\ty\n  ```\n",
+		"<pre><code>x\n  y\n</code></pre>\n",
+
+		// the fence isn't indented
+		"```\n  x\n\ty\n```\n",
+		"<pre><code>  x\n\ty\n</code></pre>\n",
+
+		">   ```\n>   x\n>     y\n>   ```\n",
+		"<blockquote>\n<pre><code>x\n  y\n</code></pre>\n</blockquote>\n",
+
+		// a list item loses 4 columns, and the code the other 2
+		"- a\n\n      ```\n      x\n        y\n      ```\n",
+		"<ul>\n<li><p>a</p>\n\n<pre><code>x\n  y\n</code></pre></li>\n</ul>\n",
+	}, TestParams{extensions: parser.CommonExtensions})
+}
+
+// The code loses the indentation of the fence and keeps its own.
 func TestFencedCodeInListItemIndentation(t *testing.T) {
 	doTestsParam(t, []string{
 		"- a\n  ```py\n  if x:\n    y()\n  ```\n",
