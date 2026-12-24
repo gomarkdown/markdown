@@ -210,6 +210,22 @@ func TestInlineCachesSurviveNestedInline(t *testing.T) {
 	}
 }
 
+// With Mmark, every "<<" searched the rest of the buffer for the ">>" of a
+// callout.
+func TestMmarkUnclosedCallouts(t *testing.T) {
+	const n = 128 * 1024
+	for _, input := range []string{
+		strings.Repeat("<", n),
+		strings.Repeat("<<  >", n/4),
+	} {
+		parseWithParserShortTimeout(t, input, parser.NewWithExtensions(parser.CommonExtensions|parser.Mmark))
+	}
+	got := string(ToHTML([]byte("a <<1>> b << 2 >> c <<x>>\n"), parser.NewWithExtensions(parser.CommonExtensions|parser.Mmark), nil))
+	if strings.Count(got, "callout") != 2 {
+		t.Errorf("callouts: got %q", got)
+	}
+}
+
 // helperFindEmphChar skips autolinks. Looking for one must not scan to the
 // end of the buffer for every '<' that nothing closes.
 func TestEmphasisUnclosedAutolinks(t *testing.T) {
