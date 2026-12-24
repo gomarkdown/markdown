@@ -497,6 +497,31 @@ func TestListItemStartingWithList(t *testing.T) {
 		"- ***\n- b\n",
 		"<ul>\n<li>\n<hr>\n</li>\n<li>b</li>\n</ul>\n",
 
+		// thematic breaks made of list marker characters are not nested lists
+		"* - - -\n* b\n",
+		"<ul>\n<li>\n<hr>\n</li>\n<li>b</li>\n</ul>\n",
+
+		"- * * *\n  - b\n",
+		"<ul>\n<li>\n<hr>\n\n\n<ul>\n<li>b</li>\n</ul></li>\n</ul>\n",
+
+		// extra spaces or a tab after the nested marker count toward its content column
+		"- -   a\n    - b\n",
+		"<ul>\n<li>\n\n<ul>\n<li>a</li>\n<li>b</li>\n</ul></li>\n</ul>\n",
+
+		"-   -\ta\n      - b\n",
+		"<ul>\n<li>\n\n<ul>\n<li>a</li>\n<li>b</li>\n</ul></li>\n</ul>\n",
+
+		// wide outer marker (>= 8 columns)
+		"100000. - a\n        - b\n",
+		"<ol>\n<li>\n\n<ul>\n<li>a</li>\n<li>b</li>\n</ul></li>\n</ol>\n",
+
+		"100000. - a\n          - b\n",
+		"<ol>\n<li>\n\n<ul>\n<li>a\n\n<ul>\n<li>b</li>\n</ul></li>\n</ul></li>\n</ol>\n",
+
+		// nested fence when indent (4) is less than lineCol (5)
+		"100. - a\n    - ```go\n      x\n        y\n      ```\n",
+		"<ol>\n<li>\n\n<ul>\n<li>a</li>\n<li>\n<pre><code class=\"language-go\">x\n  y\n</code></pre>\n</li>\n</ul></li>\n</ol>\n",
+
 		"- 1.5 kg\n- -a\n",
 		"<ul>\n<li>1.5 kg</li>\n<li>-a</li>\n</ul>\n",
 	}

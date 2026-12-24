@@ -123,13 +123,58 @@ func stripColumns(line []byte, n int) (pad int, rest []byte) {
 	return pad, line[i:]
 }
 
+// stripListIndent removes up to n columns of leading spaces and tabs from line,
+// returning the columns removed and the remainder (with any leftover columns
+// from a split tab prepended as spaces).
+func stripListIndent(line []byte, n int) (stripped int, rest []byte) {
+	col, i := 0, 0
+	for i < len(line) && col < n {
+		switch line[i] {
+		case ' ':
+			col++
+		case '\t':
+			col += 4 - col%4
+		default:
+			return col, line[i:]
+		}
+		i++
+	}
+	if col > n {
+		return n, withPad(col-n, line[i:])
+	}
+	return col, line[i:]
+}
+
+func isListItemLine(data []byte) bool {
+	return (uliPrefix(data) > 0 && !isHRule(data)) || oliPrefix(data) > 0
+}
+
+// isNestedListLine reports whether fullLine (with up-to-4-column stripped tail
+// chunk) starts a list item belonging to a nested list that began at lineCol
+// with nestCols of nested item markers.
+func isNestedListLine(fullLine, chunk []byte, lineCol, nestCols int) bool {
+	if isListItemLine(chunk) {
+		return true
+	}
+	if _, rest := stripListIndent(fullLine, lineCol); isListItemLine(rest) {
+		return true
+	}
+	if nestCols > 0 {
+		if _, rest := stripListIndent(fullLine, lineCol+nestCols); isListItemLine(rest) {
+			return true
+		}
+	}
+	return false
+}
+
 // nestedItemPrefixes skips the markers of any nested list items at the start
 // of data (each followed by spaces, as listItem skips them) and returns the
-// remaining slice and the number of columns skipped from startCol.
-func nestedItemPrefixes(data []byte, startCol int) ([]byte, int) {
+// remaining slice, the columns skipped in total, and the columns of the first
+// nested item's marker (and trailing spaces) from startCol.
+func nestedItemPrefixes(data []byte, startCol int) (rest []byte, totalCols, firstCols int) {
 	col := startCol
-	rest := data
-	for {
+	rest = data
+	for len(rest) > 0 && !isHRule(rest) {
 		n := itemPrefix(rest)
 		if n == 0 {
 			break
@@ -142,9 +187,12 @@ func nestedItemPrefixes(data []byte, startCol int) ([]byte, int) {
 				col++
 			}
 		}
+		if firstCols == 0 {
+			firstCols = col - startCol
+		}
 		rest = rest[n:]
 	}
-	return rest, col - startCol
+	return rest, col - startCol, firstCols
 }
 
 // isListQuoteLine reports whether fullLine (whose up-to-4-column stripped tail
@@ -257,7 +305,7 @@ func (p *Parser) listItem(data []byte, flags *ast.ListType) int {
 	// the first line can start a fence, a heading or a block quote after the
 	// markers of nested items
 	first := data[line:i]
-	rest, nestCols := nestedItemPrefixes(first, lineCol)
+	rest, nestCols, firstNestCols := nestedItemPrefixes(first, lineCol)
 	nested := len(rest) < len(first)
 	if trackFences {
 		if _, marker := isFenceLine(rest, nil, ""); marker != "" {
@@ -345,23 +393,17 @@ gatherlines:
 		// evaluate how this line fits in
 		switch {
 		// is this a nested list item?
-		case (uliPrefix(chunk) > 0 && !isHRule(chunk)) || oliPrefix(chunk) > 0 || definitionItem:
+		case isListItemLine(chunk) || definitionItem || (nested && isNestedListLine(data[line:i], chunk, lineCol, nestCols)):
 
 			// the columns before chunk
 			chunkIndent := indent
 			if nested && !definitionItem {
 				// the nested list started on the first line, so its items line
 				// up with the content of that line
-				if indent >= 4 || indent > lineCol {
-					chunkIndent = lineCol
-				}
-				var pad int
-				if pad, chunk = stripColumns(data[line:i], lineCol); pad > 0 {
-					chunk = append(bytes.Repeat([]byte(" "), pad), chunk...)
-				}
+				chunkIndent, chunk = stripListIndent(data[line:i], lineCol)
 				// not indented to the content of the first nested item, so it
 				// is the next item and not a child
-				if n := textutil.SkipChar(chunk, 0, ' '); n < itemPrefix(first) {
+				if n := textutil.SkipChar(chunk, 0, ' '); n < firstNestCols {
 					chunkIndent += n
 					chunk = chunk[n:]
 				}
@@ -395,7 +437,7 @@ gatherlines:
 			// nested item needs them at its content column.
 			quoteActive = false
 			if !definitionItem {
-				rest, nestCols := nestedItemPrefixes(chunk, chunkIndent)
+				rest, nestCols, _ := nestedItemPrefixes(chunk, chunkIndent)
 				if trackFences {
 					if _, marker := isFenceLine(rest, nil, ""); marker != "" {
 						fenceMarker, fenceIndent, fenceNest = marker, chunkIndent, nestCols
