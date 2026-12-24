@@ -139,7 +139,13 @@ func (r *Renderer) Text(w io.Writer, text *ast.Text) {
 	if r.Opts.Flags&Smartypants != 0 {
 		r.textBuf.Reset()
 		EscapeHTML(&r.textBuf, text.Literal)
-		r.sr.Process(w, r.textBuf.Bytes())
+		// Nothing comes before the first text of a block or a span, so a quote
+		// there opens, as one after a space does.
+		var previous byte
+		if text.Parent != nil && ast.GetFirstChild(text.Parent) == ast.Node(text) {
+			previous = ' '
+		}
+		r.sr.process(w, r.textBuf.Bytes(), previous)
 	} else {
 		// The parsers decode entities, so an entity left in the text, even of
 		// a link, was escaped and is shown as written.
