@@ -490,6 +490,20 @@ func TestListItemFirstLineBlocks(t *testing.T) {
 
 		"1. - ```go\n     x\n     ```\n2. next\n",
 		"<ol>\n<li>\n\n<ul>\n<li>\n<pre><code class=\"language-go\">x\n</code></pre>\n</li>\n</ul></li>\n<li>next</li>\n</ol>\n",
+
+		// after the markers of more than one nested item
+		"- - - # H\n- next\n",
+		"<ul>\n<li>\n\n<ul>\n<li>\n\n<ul>\n<li>\n<h1>H</h1></li>\n</ul></li>\n</ul></li>\n<li>next</li>\n</ul>\n",
+
+		"- - - ```go\n      x\n        y\n      ```\n- next\n",
+		"<ul>\n<li>\n\n<ul>\n<li>\n\n<ul>\n<li>\n<pre><code class=\"language-go\">x\n  y\n</code></pre>\n</li>\n</ul></li>\n</ul></li>\n<li>next</li>\n</ul>\n",
+
+		"- 1. - ```\n       x\n       ```\n",
+		"<ul>\n<li>\n\n<ol>\n<li>\n\n<ul>\n<li>\n<pre><code>x\n</code></pre>\n</li>\n</ul></li>\n</ol></li>\n</ul>\n",
+
+		// on a later line
+		"- a\n  - - ```\n      x\n      ```\n",
+		"<ul>\n<li>a\n\n<ul>\n<li>\n\n<ul>\n<li>\n<pre><code>x\n</code></pre>\n</li>\n</ul></li>\n</ul></li>\n</ul>\n",
 	}, TestParams{extensions: parser.CommonExtensions})
 }
 

@@ -203,23 +203,26 @@ func (p *Parser) listItem(data []byte, flags *ast.ListType) int {
 	fenceMarker := ""
 	// the columns before the opening fence, which the lines inside it lose
 	fenceIndent := 0
+	// the columns of the markers of nested items between those and the fence,
+	// by which the closing line can be indented more
+	fenceNest := 0
 	// parseBlocks is set when the content must be parsed as blocks, even if
 	// the list is tight. Inline parsing turns a ``` fence into code, but it
 	// leaves a ~~~ fence, a heading and a nested item's fence as text.
 	parseBlocks := false
 	// A term of a definition list is a single line, so it has no fence.
 	trackFences := p.extensions&FencedCode != 0 && *flags&ast.ListTypeTerm == 0
-	// the first line can start a fence or a heading after the marker of a
-	// nested item, as a later line can
+	// the first line can start a fence or a heading after the markers of
+	// nested items, as a later line can
 	first := data[line:i]
 	rest := first
-	if n := itemPrefix(first); n > 0 {
-		rest = first[n:]
+	for n := itemPrefix(rest); n > 0; n = itemPrefix(rest) {
+		rest = rest[n:]
 	}
 	nested := len(rest) < len(first)
 	if trackFences {
 		if _, marker := isFenceLine(rest, nil, ""); marker != "" {
-			fenceMarker, fenceIndent = marker, lineCol
+			fenceMarker, fenceIndent, fenceNest = marker, lineCol, len(first)-len(rest)
 			parseBlocks = marker[0] == '~' || nested
 		}
 	}
@@ -268,7 +271,7 @@ gatherlines:
 				// does the closing line, unless that leaves it indented too
 				// much to close the fence.
 				pad, rest := stripColumns(data[line:i], fenceIndent)
-				if fenceMarker != "" || pad+textutil.SkipChar(rest, 0, ' ') <= 3 {
+				if fenceMarker != "" || pad+textutil.SkipChar(rest, 0, ' ') <= 3+fenceNest {
 					raw.WriteString(strings.Repeat(" ", pad))
 					chunk = rest
 				}
@@ -276,7 +279,7 @@ gatherlines:
 				line = i
 				continue
 			}
-			fenceIndent = indent
+			fenceIndent, fenceNest = indent, 0
 			opensFence = fenceMarker != ""
 			if opensFence && sublist == 0 && fenceMarker[0] == '~' {
 				parseBlocks = true
@@ -320,9 +323,12 @@ gatherlines:
 			// only the columns that its first line loses, as the nested item
 			// needs them at its content column.
 			if trackFences && !definitionItem {
-				prefix := itemPrefix(chunk)
+				prefix := 0
+				for n := itemPrefix(chunk[prefix:]); n > 0; n = itemPrefix(chunk[prefix:]) {
+					prefix += n
+				}
 				if _, marker := isFenceLine(chunk[prefix:], nil, ""); marker != "" {
-					fenceMarker, fenceIndent = marker, chunkIndent
+					fenceMarker, fenceIndent, fenceNest = marker, chunkIndent, prefix
 				}
 			}
 
