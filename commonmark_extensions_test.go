@@ -25,6 +25,36 @@ func TestCommonMarkTableEmptyCells(t *testing.T) {
 	}
 }
 
+func TestCommonMarkEscapedAutolinkPunctuationInLinkText(t *testing.T) {
+	tests := []struct{ input, want string }{
+		{`[https://x.example/a\*b\*](/u)`, `<a href="/u">https://x.example/a*b*</a>`},
+		{`[see https://x.example/a\_\_](/u)`, `<a href="/u">see https://x.example/a__</a>`},
+		{`![https://x.example/a\_](/u)`, `<img src="/u" alt="https://x.example/a_" />`},
+		{`[https://x.example/a\)](/u)`, `<a href="/u">https://x.example/a)</a>`},
+		{`[https://x.example/a\;](/u)`, `<a href="/u">https://x.example/a;</a>`},
+		{`[https://x.example/a\]\<b](/u)`, `<a href="/u">https://x.example/a]&lt;b</a>`},
+		// the backslash is escaped, not the *
+		{`[https://x.example/a\\*](/u)`, `<a href="/u">https://x.example/a\*</a>`},
+		// not in link text
+		{`https://x.example/a\*`, `<a href="https://x.example/a%5C">https://x.example/a\</a>*`},
+	}
+	for _, test := range tests {
+		want := "<p>" + test.want + "</p>\n"
+		if got := commonMarkExtHTML(test.input, parser.CommonExtensions); got != want {
+			t.Errorf("%q\nwant:\n%s\ngot:\n%s", test.input, want, got)
+		}
+	}
+
+	// the md renderer writes this autolink as a link with an escaped text
+	input := "<https://x.example/a*b*>"
+	newParser := func() *parser.Parser { return parser.NewCommonMarkWithExtensions(parser.CommonExtensions) }
+	rendered := Render(Parse([]byte(input), newParser()), md.NewRenderer())
+	want := string(ToHTML([]byte(input), newParser(), nil))
+	if got := string(ToHTML(rendered, newParser(), nil)); got != want {
+		t.Errorf("%q\nwant:\n%s\ngot:\n%s", rendered, want, got)
+	}
+}
+
 func TestLegacyTableRetainsColspan(t *testing.T) {
 	input := "|one|two|three|\n|---|---|---|\n|wide||last|\n"
 	legacy := parser.NewWithExtensions(parser.Tables)

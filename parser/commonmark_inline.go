@@ -437,7 +437,8 @@ var commonMarkURLSchemes = [][]byte{[]byte("http://"), []byte("https://"), []byt
 // commonMarkBareURL returns the length of the URL that data starts with, or 0.
 // Like GitHub Flavored Markdown, trailing punctuation is not part of it and
 // neither is a closing parenthesis or bracket without an opening one. In
-// link text (inBrackets), the URL ends at a ']'.
+// link text (inBrackets), the URL ends at a ']'. It ends up as text there, so
+// a backslash stays together with the character it escapes.
 func (p *Parser) commonMarkBareURL(data []byte, inBrackets bool) int {
 	isSafeURL := p.IsSafeURLOverride
 	if isSafeURL == nil {
@@ -451,6 +452,10 @@ func (p *Parser) commonMarkBareURL(data []byte, inBrackets bool) int {
 	var unbalanced [3]int
 	const closers, openers = ")]}", "([{"
 	for end < len(data) && !isEndOfLink(data[end]) && !(inBrackets && data[end] == ']') {
+		if inBrackets && data[end] == '\\' && end+1 < len(data) && IsPunctuation(data[end+1]) {
+			end += 2
+			continue
+		}
 		if k := strings.IndexByte(closers, data[end]); k >= 0 {
 			unbalanced[k]++
 		} else if k := strings.IndexByte(openers, data[end]); k >= 0 {
@@ -460,6 +465,9 @@ func (p *Parser) commonMarkBareURL(data []byte, inBrackets bool) int {
 	}
 	for end > 0 {
 		c := data[end-1]
+		if inBrackets && isEscape(data, end-1) {
+			break
+		}
 		if strings.IndexByte("?!.,:*_~'\"", c) >= 0 {
 			end--
 			continue
