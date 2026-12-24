@@ -16,9 +16,33 @@ func (r *Renderer) OutTag(w io.Writer, name string, attrs []string) {
 
 func FootnoteRef(prefix string, node *ast.Link) string {
 	urlFrag := prefix + string(Slugify(node.Destination))
-	nStr := strconv.Itoa(node.NoteID)
+	return footnoteRef(urlFrag, urlFrag, node.NoteID)
+}
+
+func footnoteRef(urlFrag, refFrag string, noteID int) string {
+	nStr := strconv.Itoa(noteID)
 	anchor := `<a href="#fn:` + urlFrag + `">` + nStr + `</a>`
-	return `<sup class="footnote-ref" id="fnref:` + urlFrag + `">` + anchor + `</sup>`
+	return `<sup class="footnote-ref" id="fnref:` + refFrag + `">` + anchor + `</sup>`
+}
+
+// footnoteRef renders a footnote reference, giving a footnote that is
+// referenced again a suffixed fnref id (fnref:x-2, fnref:x-3, ...) so the
+// document does not repeat an id. The href still points at the one note,
+// and the return link in the note still points at the first reference.
+func (r *Renderer) footnoteRef(node *ast.Link) string {
+	urlFrag := r.Opts.FootnoteAnchorPrefix + string(Slugify(node.Destination))
+	if r.footnoteRefIDs == nil {
+		r.footnoteRefIDs = make(map[string]struct{})
+	}
+	refFrag := urlFrag
+	for n := 2; ; n++ {
+		if _, taken := r.footnoteRefIDs[refFrag]; !taken {
+			break
+		}
+		refFrag = urlFrag + "-" + strconv.Itoa(n)
+	}
+	r.footnoteRefIDs[refFrag] = struct{}{}
+	return footnoteRef(urlFrag, refFrag, node.NoteID)
 }
 
 func FootnoteItem(prefix string, slug []byte) string {
@@ -164,7 +188,7 @@ func (r *Renderer) linkEnter(w io.Writer, link *ast.Link) {
 	hrefBuf.WriteByte('"')
 	attrs = append(attrs, hrefBuf.String())
 	if link.NoteID != 0 {
-		r.Outs(w, FootnoteRef(r.Opts.FootnoteAnchorPrefix, link))
+		r.Outs(w, r.footnoteRef(link))
 		return
 	}
 
