@@ -1174,6 +1174,76 @@ what happens here
 
 </div>
 `,
+
+	// A footnote whose fragment an inline note took gets its own.
+	"a^[x] b[^x]\n\n[^x]: deferred x\n",
+	`<p>a<sup class="footnote-ref" id="fnref:x"><a href="#fn:x">1</a></sup> b<sup class="footnote-ref" id="fnref:x-2"><a href="#fn:x-2">2</a></sup></p>
+
+<div class="footnotes">
+
+<hr />
+
+<ol>
+<li id="fn:x">x</li>
+
+<li id="fn:x-2">deferred x</li>
+</ol>
+
+</div>
+`,
+
+	// So does one whose label is the suffixed fragment of an inline note.
+	"a^[same] b^[same] c[^same-2]\n\n[^same-2]: deferred\n",
+	`<p>a<sup class="footnote-ref" id="fnref:same"><a href="#fn:same">1</a></sup> b<sup class="footnote-ref" id="fnref:same-2"><a href="#fn:same-2">2</a></sup> c<sup class="footnote-ref" id="fnref:same-2-2"><a href="#fn:same-2-2">3</a></sup></p>
+
+<div class="footnotes">
+
+<hr />
+
+<ol>
+<li id="fn:same">same</li>
+
+<li id="fn:same-2">same</li>
+
+<li id="fn:same-2-2">deferred</li>
+</ol>
+
+</div>
+`,
+
+	// Labels with the same slug are two notes.
+	"a[^a b] b[^a-b] c[^a b]\n\n[^a b]: AB\n[^a-b]: A-B\n",
+	`<p>a<sup class="footnote-ref" id="fnref:a-b"><a href="#fn:a-b">1</a></sup> b<sup class="footnote-ref" id="fnref:a-b-2"><a href="#fn:a-b-2">2</a></sup> c<sup class="footnote-ref" id="fnref:a-b-3"><a href="#fn:a-b">1</a></sup></p>
+
+<div class="footnotes">
+
+<hr />
+
+<ol>
+<li id="fn:a-b">AB</li>
+
+<li id="fn:a-b-2">A-B</li>
+</ol>
+
+</div>
+`,
+}
+
+// A footnote from ReferenceOverride is a new reference for each use, and
+// all of them are the one note.
+func TestFootnoteReferenceOverrideUsedTwice(t *testing.T) {
+	p := parser.NewWithExtensions(parser.CommonExtensions | parser.Footnotes)
+	p.ReferenceOverride = func(ref string) (*parser.Reference, bool) {
+		if ref == "o" {
+			return &parser.Reference{Link: "o", Title: "over"}, true
+		}
+		return nil, false
+	}
+	got := string(ToHTML([]byte("a[^o] b[^o]\n"), p, nil))
+	exp := `<p>a<sup class="footnote-ref" id="fnref:o"><a href="#fn:o">1</a></sup> b<sup class="footnote-ref" id="fnref:o-2"><a href="#fn:o">1</a></sup></p>`
+	if !strings.HasPrefix(got, exp) || strings.Count(got, "<li ") != 1 {
+		t.Errorf("got %q", got)
+	}
 }
 
 func TestFootnotes(t *testing.T) {

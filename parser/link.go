@@ -185,28 +185,12 @@ func link(p *Parser, data []byte, offset int) (int, ast.Node) {
 			}
 
 			// Two inline notes with the same text (or the same first
-			// 16 slug characters) would otherwise share a fragment,
-			// and both references would point at the first note.
-			if _, taken := p.refsRecord[string(fragment)]; taken {
-				base := string(fragment)
-				for n := 2; ; n++ {
-					candidate := base + "-" + strconv.Itoa(n)
-					if _, taken := p.refsRecord[candidate]; !taken {
-						fragment = []byte(candidate)
-						break
-					}
-				}
-			}
-
+			// 16 slug characters) get different fragments.
 			ref := &reference{
-				noteID:   noteID,
-				link:     fragment,
-				title:    id,
-				footnote: footnoteNode,
+				link:  fragment,
+				title: id,
 			}
-
-			p.notes = append(p.notes, ref)
-			p.refsRecord[string(ref.link)] = struct{}{}
+			p.addNote(ref, footnoteNode)
 
 			link = ref.link
 			title = ref.title
@@ -229,11 +213,16 @@ func link(p *Parser, data []byte, offset int) (int, ast.Node) {
 				return 0, nil
 			}
 
-			if t == linkDeferredFootnote && !p.isFootnote(lr) {
-				lr.noteID = len(p.notes) + 1
-				lr.footnote = footnoteNode
-				p.notes = append(p.notes, lr)
-				p.refsRecord[string(lr.link)] = struct{}{}
+			// A footnote becomes a note when it is first used. A reference
+			// from ReferenceOverride is new for each use, so it is the note
+			// of an earlier use with its fragment.
+			if t == linkDeferredFootnote && lr.footnote == nil {
+				note := p.noteSlugs[string(textutil.Slugify(lr.link))]
+				if lr.overridden && note != nil && note.overridden {
+					lr = note
+				} else {
+					p.addNote(lr, footnoteNode)
+				}
 			}
 
 			// keep link and title from reference
