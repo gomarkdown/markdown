@@ -262,7 +262,7 @@ func TestRenderRoundTrips(t *testing.T) {
 		"```\n```\n",               // empty fenced code block
 		"### foo \\###\n",          // escaped closing sequence
 		"## foo #\\##\n",           //
-		"# C\\#\n",                 // the legacy parser strips # without a space
+		"# C\\#\n",                 // without SpaceHeadings # is stripped without a space
 		"*_foo_*\n",                // emphasis in emphasis
 		"_*foo*_\n",                //
 		"**_foo_**\n",              // emphasis in strong

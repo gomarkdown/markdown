@@ -18,6 +18,17 @@ func TestPrefixHeaderSpaceExtension(t *testing.T) {
 	doTestsBlock(t, "PrefixHeaderSpaceExtension.tests", parser.SpaceHeadings)
 }
 
+func TestPrefixHeaderSpaceIdExtension(t *testing.T) {
+	tests := []string{
+		"## C# {#csharp}\n", "<h2 id=\"csharp\">C#</h2>\n",
+		"## C# {#csharp} ##\n", "<h2 id=\"csharp\">C#</h2>\n",
+		"## Header ## {#h}\n", "<h2 id=\"h\">Header</h2>\n",
+		"# {#id}\n", "",
+		"# {#id} #\n", "",
+	}
+	doTestsParam(t, tests, TestParams{extensions: parser.SpaceHeadings | parser.HeadingIDs})
+}
+
 func TestPrefixHeaderIdExtension(t *testing.T) {
 	doTestsBlock(t, "PrefixHeaderIdExtension.tests", parser.HeadingIDs)
 }
