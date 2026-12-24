@@ -60,14 +60,43 @@ func TestTablePipeOnlyRows(t *testing.T) {
 		if got := commonMarkExtHTML(input, parser.Tables); got != want {
 			t.Errorf("CommonMark %q\nwant:\n%s\ngot:\n%s", input, want, got)
 		}
-		// the legacy parser reads pipes after indentation as a colspan
-		if strings.HasPrefix(test.rows, " ") {
-			continue
-		}
 		legacy := parser.NewWithExtensions(parser.Tables)
 		if got := string(ToHTML([]byte(input), legacy, nil)); got != want {
 			t.Errorf("legacy %q\nwant:\n%s\ngot:\n%s", input, want, got)
 		}
+	}
+}
+
+// The spaces before the first pipe of a row aren't a cell, unless the table is
+// written without the outer pipes.
+func TestTableIndentedRow(t *testing.T) {
+	const head = "<table>\n<thead>\n<tr>\n<th>a</th>\n<th>b</th>\n</tr>\n</thead>\n\n"
+	const body = "<tbody>\n<tr>\n<td>x</td>\n<td>y</td>\n</tr>\n</tbody>\n"
+	const foot = "\n<tfoot>\n<tr>\n<td>1</td>\n<td>2</td>\n</tr>\n</tfoot>\n"
+	const colspan = "<tbody>\n<tr>\n<td colspan=\"2\">x</td>\n</tr>\n</tbody>\n"
+	tests := []struct{ rows, want string }{
+		{" |x|y|\n", body},
+		{"  | x | y |\n", body},
+		{"   | x | y\n", body},
+		{"\t|x|y|\n", body},
+		{"  x | y\n", body},
+		{"|x|y|\n|===|===|\n  |1|2|\n", body + foot},
+		{"  |x||\n", colspan},
+	}
+	for _, test := range tests {
+		input := "|a|b|\n|---|---|\n" + test.rows
+		want := head + test.want + "</table>\n"
+		legacy := parser.NewWithExtensions(parser.Tables)
+		if got := string(ToHTML([]byte(input), legacy, nil)); got != want {
+			t.Errorf("%q\nwant:\n%s\ngot:\n%s", input, want, got)
+		}
+	}
+
+	input := "a | b\n--|--\n  | y\n"
+	want := head + "<tbody>\n<tr>\n<td></td>\n<td>y</td>\n</tr>\n</tbody>\n</table>\n"
+	legacy := parser.NewWithExtensions(parser.Tables)
+	if got := string(ToHTML([]byte(input), legacy, nil)); got != want {
+		t.Errorf("%q\nwant:\n%s\ngot:\n%s", input, want, got)
 	}
 }
 
