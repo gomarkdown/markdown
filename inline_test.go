@@ -960,6 +960,27 @@ func TestAutoLink(t *testing.T) {
 
 		"[(https://example.com/a_(b))]\n",
 		"<p>[(<a href=\"https://example.com/a_(b)\">https://example.com/a_(b)</a>)]</p>\n",
+
+		"set it to \"https://example.com/a\".\n",
+		"<p>set it to &quot;<a href=\"https://example.com/a\">https://example.com/a</a>&quot;.</p>\n",
+
+		"'https://example.com/a', or \"https://example.com/a\";\n",
+		"<p>'<a href=\"https://example.com/a\">https://example.com/a</a>', or &quot;<a href=\"https://example.com/a\">https://example.com/a</a>&quot;;</p>\n",
+
+		"is it https://example.com/a? No: https://example.com/a!\n",
+		"<p>is it <a href=\"https://example.com/a\">https://example.com/a</a>? No: <a href=\"https://example.com/a\">https://example.com/a</a>!</p>\n",
+
+		"at https://example.com/a: x, https://example.com/a...\n",
+		"<p>at <a href=\"https://example.com/a\">https://example.com/a</a>: x, <a href=\"https://example.com/a\">https://example.com/a</a>...</p>\n",
+
+		"(see https://example.com/a.)\n",
+		"<p>(see <a href=\"https://example.com/a\">https://example.com/a</a>.)</p>\n",
+
+		"https://example.com/?a=\"b\"&c=it's:d. end\n",
+		"<p><a href=\"https://example.com/?a=&quot;b&quot;&amp;c=it's:d\">https://example.com/?a=&quot;b&quot;&amp;c=it's:d</a>. end</p>\n",
+
+		"https://example.com/a\\? end\n",
+		"<p><a href=\"https://example.com/a?\">https://example.com/a?</a> end</p>\n",
 	}
 	doLinkTestsInline(t, tests)
 }
