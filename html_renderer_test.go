@@ -431,6 +431,28 @@ func TestBlockAttributeHeadingIDMatchesTOC(t *testing.T) {
 	doTestsParam(t, tests, params)
 }
 
+// A TOC entry is a link, so the links in a heading can't be links in its entry.
+func TestTOCEntryHasNoNestedLinks(t *testing.T) {
+	doTestsParam(t, []string{
+		"# See [the *docs*](/d) now\n",
+		"<nav>\n\n<ul>\n<li><a href=\"#toc_0\">See the <em>docs</em> now</a></li>\n</ul>\n\n</nav>\n\n<h1 id=\"toc_0\">See <a href=\"/d\">the <em>docs</em></a> now</h1>\n",
+
+		"# http://a.com\n",
+		"<nav>\n\n<ul>\n<li><a href=\"#toc_0\">http://a.com</a></li>\n</ul>\n\n</nav>\n\n<h1 id=\"toc_0\"><a href=\"http://a.com\">http://a.com</a></h1>\n",
+	}, TestParams{extensions: parser.CommonExtensions, Flags: html.TOC})
+
+	// The reference in the heading keeps the id that the return link points at.
+	doTestsParam(t, []string{
+		"# A[^1]\n\n[^1]: note\n",
+		"<nav>\n\n<ul>\n<li><a href=\"#toc_0\">A</a></li>\n</ul>\n\n</nav>\n\n<h1 id=\"toc_0\">A<sup class=\"footnote-ref\" id=\"fnref:1\"><a href=\"#fn:1\">1</a></sup></h1>\n\n<div class=\"footnotes\">\n\n<hr>\n\n<ol>\n<li id=\"fn:1\">note <a class=\"footnote-return\" href=\"#fnref:1\"><sup>[return]</sup></a></li>\n</ol>\n\n</div>\n",
+	}, TestParams{extensions: parser.Footnotes, Flags: html.TOC | html.FootnoteReturnLinks})
+
+	doTestsParam(t, []string{
+		"# A [@RFC1] (#x) (!b)\n",
+		"<nav>\n\n<ul>\n<li><a href=\"#toc_0\">A   </a></li>\n</ul>\n\n</nav>\n\n<h1 id=\"toc_0\">A <cite class=\"informative\"><a href=\"#RFC1\"><sup>[RFC1]</sup></a></cite> <a href=\"#x\"></a> <span class=\"index\" id=\"idxref:0\"></span></h1>\n",
+	}, TestParams{extensions: parser.Mmark, Flags: html.TOC})
+}
+
 func TestHardLineBreakDoesNotApplyInsideHTMLBlock(t *testing.T) {
 	tests := []string{
 		"<div>\n  <a href=\"#\">\n    <img src=\"logo.png\" alt=\"Logo\">\n  </a>\n</div>\n\nHello\nWorld",

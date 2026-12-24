@@ -116,6 +116,19 @@ func (r *Renderer) writeTOC(w io.Writer, doc ast.Node) {
 			return ast.GoToNext
 		}
 		if inHeading {
+			// The entry is a link itself and links can't be nested, so a
+			// link in the heading only gives its text. A footnote, citation,
+			// cross reference or index entry has no text of its own here,
+			// and its id belongs to the heading element.
+			switch node := node.(type) {
+			case *ast.Link:
+				if node.NoteID != 0 {
+					return ast.SkipChildren
+				}
+				return ast.GoToNext
+			case *ast.Citation, *ast.CrossReference, *ast.Index:
+				return ast.SkipChildren
+			}
 			return r.RenderNode(&buf, node, entering)
 		}
 		return ast.GoToNext
