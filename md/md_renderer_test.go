@@ -1183,6 +1183,8 @@ func TestRenderAttributesRoundTrip(t *testing.T) {
 		"{.list}\n* a\n* b\n",
 		"```\ncode\n```\n{: .highlight}\n",
 		"> hi\n{: .q}\n",
+		"{title=\"say \\\"hi\\\"\" data-dir=\"C:\\\\\" data-re=\"\\d+\"}\npara\n",
+		"[text](url){title=\"say \\\"hi\\\"\"}\n",
 	} {
 		t.Run(source, func(t *testing.T) {
 			testSameHTML(t, newParser, source)
