@@ -451,6 +451,43 @@ func TestLineBreak(t *testing.T) {
 		extensions: parser.BackslashLineBreak})
 }
 
+// A newline that ends a tight list item, a term, a definition or a footnote has
+// no next line to break to.
+func TestNoLineBreakAtEndOfBlock(t *testing.T) {
+	doTestsParam(t, []string{
+		"- a\n- b\n  c\n", "<ul>\n<li>a</li>\n<li>b<br>\nc</li>\n</ul>\n",
+		"1. a\n    - b\n2. c\n", "<ol>\n<li>a\n\n<ul>\n<li>b</li>\n</ul></li>\n<li>c</li>\n</ol>\n",
+		"T\n: d\n  e\n", "<dl>\n<dt>T</dt>\n<dd>d<br>\ne</dd>\n</dl>\n",
+	}, TestParams{extensions: parser.CommonExtensions | parser.HardLineBreak})
+
+	doTestsParam(t, []string{
+		"- a  \n- b  \n  c  \n", "<ul>\n<li>a</li>\n<li>b<br>\nc</li>\n</ul>\n",
+		"T  \n: d  \n", "<dl>\n<dt>T</dt>\n<dd>d</dd>\n</dl>\n",
+	}, TestParams{extensions: parser.CommonExtensions})
+
+	// as at the end of a paragraph, the backslash is literal
+	doTestsParam(t, []string{
+		"- a\\\n- b\\\n  c\n", "<ul>\n<li>a\\</li>\n<li>b<br>\nc</li>\n</ul>\n",
+		"a\\\n", "<p>a\\</p>\n",
+	}, TestParams{extensions: parser.CommonExtensions | parser.BackslashLineBreak})
+
+	// a break at the end of link text is kept: the paragraph goes on after it
+	doTestsParam(t, []string{
+		"[a\n](u) b\n", "<p><a href=\"u\">a<br>\n</a> b</p>\n",
+	}, TestParams{extensions: parser.CommonExtensions | parser.HardLineBreak})
+	doTestsParam(t, []string{
+		"[a  \n](u) b\n", "<p><a href=\"u\">a<br>\n</a> b</p>\n",
+	}, TestParams{extensions: parser.CommonExtensions})
+	doTestsParam(t, []string{
+		"[a\\\n](u) b\n", "<p><a href=\"u\">a<br>\n</a> b</p>\n",
+	}, TestParams{extensions: parser.CommonExtensions | parser.BackslashLineBreak})
+
+	got := runMarkdown("a[^1]\n\n[^1]: note\n", TestParams{extensions: parser.Footnotes | parser.HardLineBreak})
+	if want := "<li id=\"fn:1\">note</li>"; !strings.Contains(got, want) {
+		t.Errorf("got %q, want it to contain %q", got, want)
+	}
+}
+
 func TestInlineLink(t *testing.T) {
 	var tests = []string{
 		"[foo](/bar/)\n",
