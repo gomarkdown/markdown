@@ -42,6 +42,8 @@ func oliPrefix(data []byte) int {
 	return i + 2
 }
 
+func itemPrefix(data []byte) int { return max(uliPrefix(data), oliPrefix(data)) }
+
 // returns definition list item prefix
 func dliPrefix(data []byte) int {
 	if len(data) < 2 {
@@ -211,7 +213,7 @@ func (p *Parser) listItem(data []byte, flags *ast.ListType) int {
 	// nested item, as a later line can
 	first := data[line:i]
 	rest := first
-	if n := max(uliPrefix(first), oliPrefix(first)); n > 0 {
+	if n := itemPrefix(first); n > 0 {
 		rest = first[n:]
 	}
 	nested := len(rest) < len(first)
@@ -318,10 +320,7 @@ gatherlines:
 			// only the columns that its first line loses, as the nested item
 			// needs them at its content column.
 			if !isDefinitionList && !definitionItem && p.extensions&FencedCode != 0 {
-				prefix := uliPrefix(chunk)
-				if prefix == 0 {
-					prefix = oliPrefix(chunk)
-				}
+				prefix := itemPrefix(chunk)
 				if _, marker := isFenceLine(chunk[prefix:], nil, ""); marker != "" {
 					fenceMarker, fenceIndent = marker, chunkIndent
 				}
