@@ -138,12 +138,9 @@ func (r *Renderer) Text(w io.Writer, text *ast.Text) {
 		EscapeHTML(&r.textBuf, text.Literal)
 		r.sr.Process(w, r.textBuf.Bytes())
 	} else {
-		_, parentIsLink := text.Parent.(*ast.Link)
-		if parentIsLink && !r.commonMark {
-			EscLink(w, text.Literal)
-		} else {
-			EscapeHTML(w, text.Literal)
-		}
+		// The parsers decode entities, so an entity left in the text, even of
+		// a link, was escaped and is shown as written.
+		EscapeHTML(w, text.Literal)
 	}
 }
 

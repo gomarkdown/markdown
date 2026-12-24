@@ -1004,6 +1004,14 @@ func TestAutoLinkEntity(t *testing.T) {
 	}
 	doLinkTestsInline(t, tests)
 	doTestsInlineParam(t, tests, TestParams{Flags: html.Smartypants})
+
+	// an escaped '&' starts no entity, and the text shows "&amp;" as written
+	for _, flags := range []html.Flags{0, html.Smartypants} {
+		got := runMarkdown("https://example.com/a\\&amp;b\n", TestParams{extensions: parser.Autolink, Flags: flags})
+		if want := ">https://example.com/a&amp;amp;b</a>"; !strings.Contains(got, want) {
+			t.Errorf("flags %d: got %q, want it to contain %q", flags, got, want)
+		}
+	}
 }
 
 var footnoteTests = []string{
