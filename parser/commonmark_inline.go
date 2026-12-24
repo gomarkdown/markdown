@@ -473,8 +473,10 @@ func (p *Parser) commonMarkBareURL(data []byte, inBrackets bool) int {
 			continue
 		}
 		if c == ';' {
-			if linkEndsWithEntity(data, end) {
-				end = bytes.LastIndexByte(data[:end], '&')
+			// In link text an escaped '&' doesn't start an entity, and cutting
+			// the URL before it would part it from its backslash.
+			if amp := bytes.LastIndexByte(data[:end], '&'); linkEndsWithEntity(data, end) && !(inBrackets && isEscape(data, amp)) {
+				end = amp
 			} else {
 				end--
 			}

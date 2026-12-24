@@ -35,6 +35,10 @@ func TestCommonMarkEscapedAutolinkPunctuationInLinkText(t *testing.T) {
 		{`[https://x.example/a\]\<b](/u)`, `<a href="/u">https://x.example/a]&lt;b</a>`},
 		// the backslash is escaped, not the *
 		{`[https://x.example/a\\*](/u)`, `<a href="/u">https://x.example/a\*</a>`},
+		// an escaped '&' starts no entity, so the URL isn't cut before it
+		{`[https://x.example/a\&amp;](/u)`, `<a href="/u">https://x.example/a&amp;amp;</a>`},
+		{`[x https://x.example/a\&copy; y](/u)`, `<a href="/u">x https://x.example/a&amp;copy; y</a>`},
+		{`[https://x.example/a\\&amp;](/u)`, `<a href="/u">https://x.example/a\&amp;</a>`},
 		// not in link text
 		{`https://x.example/a\*`, `<a href="https://x.example/a%5C">https://x.example/a\</a>*`},
 	}
@@ -45,13 +49,20 @@ func TestCommonMarkEscapedAutolinkPunctuationInLinkText(t *testing.T) {
 		}
 	}
 
-	// the md renderer writes this autolink as a link with an escaped text
-	input := "<https://x.example/a*b*>"
 	newParser := func() *parser.Parser { return parser.NewCommonMarkWithExtensions(parser.CommonExtensions) }
-	rendered := Render(Parse([]byte(input), newParser()), md.NewRenderer())
-	want := string(ToHTML([]byte(input), newParser(), nil))
-	if got := string(ToHTML(rendered, newParser(), nil)); got != want {
-		t.Errorf("%q\nwant:\n%s\ngot:\n%s", rendered, want, got)
+	for _, input := range []string{
+		// the md renderer writes this autolink as a link with an escaped text
+		"<https://x.example/a*b*>",
+		// the text is split as "...a&amp" ";", and the md renderer must
+		// still escape the '&'
+		`[https://x.example/a\&amp;](/u)`,
+		`[https://x.example/a\&amp;]`,
+	} {
+		rendered := Render(Parse([]byte(input), newParser()), md.NewRenderer())
+		want := string(ToHTML([]byte(input), newParser(), nil))
+		if got := string(ToHTML(rendered, newParser(), nil)); got != want {
+			t.Errorf("%q rendered as %q\nwant:\n%s\ngot:\n%s", input, rendered, want, got)
+		}
 	}
 }
 

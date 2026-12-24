@@ -740,11 +740,13 @@ func escapeText(clean []byte, text *ast.Text) []byte {
 			needsEscape = i == last && nextIsLink
 		case '&':
 			rest := clean[i:]
-			if next, ok := nextNonEmptyNode(text).(*ast.Text); ok && i == last {
-				// the legacy parser splits text at some characters
-				rest = append([]byte{'&'}, next.Literal...)
-			}
 			needsEscape = startsWithEntity(rest)
+			if next, ok := nextNonEmptyNode(text).(*ast.Text); ok && !needsEscape && bytes.IndexByte(rest, ';') < 0 {
+				// the parsers split text at some characters, as in "&amp" ";",
+				// so the entity can end in the next node
+				rest = append(append([]byte{}, rest...), next.Literal...)
+				needsEscape = startsWithEntity(rest)
+			}
 		}
 		if needsEscape {
 			res = append(res, '\\')
