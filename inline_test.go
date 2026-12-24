@@ -1132,9 +1132,44 @@ what happens here
 <hr />
 
 <ol>
-<li id="fn:a">This is the first note<sup class="footnote-ref" id="fnref:a"><a href="#fn:a">1</a></sup>.</li>
+<li id="fn:a">This is the first note<sup class="footnote-ref" id="fnref:a-2"><a href="#fn:a">1</a></sup>.</li>
 
-<li id="fn:b">this is the second note.<sup class="footnote-ref" id="fnref:a"><a href="#fn:a">1</a></sup></li>
+<li id="fn:b">this is the second note.<sup class="footnote-ref" id="fnref:a-3"><a href="#fn:a">1</a></sup></li>
+</ol>
+
+</div>
+`,
+
+	// A footnote referenced twice gets a suffixed id for the second
+	// reference, so the document does not repeat an id.
+	"one[^x] two[^x] three[^y]\n\n[^x]: note x\n[^y]: note y\n",
+	`<p>one<sup class="footnote-ref" id="fnref:x"><a href="#fn:x">1</a></sup> two<sup class="footnote-ref" id="fnref:x-2"><a href="#fn:x">1</a></sup> three<sup class="footnote-ref" id="fnref:y"><a href="#fn:y">2</a></sup></p>
+
+<div class="footnotes">
+
+<hr />
+
+<ol>
+<li id="fn:x">note x</li>
+
+<li id="fn:y">note y</li>
+</ol>
+
+</div>
+`,
+
+	// Two inline notes with the same text are two notes, not one.
+	"one^[same] two^[same]\n",
+	`<p>one<sup class="footnote-ref" id="fnref:same"><a href="#fn:same">1</a></sup> two<sup class="footnote-ref" id="fnref:same-2"><a href="#fn:same-2">2</a></sup></p>
+
+<div class="footnotes">
+
+<hr />
+
+<ol>
+<li id="fn:same">same</li>
+
+<li id="fn:same-2">same</li>
 </ol>
 
 </div>
@@ -1220,11 +1255,11 @@ This uses footnote C.[^C]
 <hr />
 
 <ol>
-<li id="fn:A">A note. use itself.<sup class="footnote-ref" id="fnref:A"><a href="#fn:A">1</a></sup></li>
+<li id="fn:A">A note. use itself.<sup class="footnote-ref" id="fnref:A-2"><a href="#fn:A">1</a></sup></li>
 
 <li id="fn:C">C note, uses B.<sup class="footnote-ref" id="fnref:B"><a href="#fn:B">3</a></sup></li>
 
-<li id="fn:B">B note, uses A to test duplicate.<sup class="footnote-ref" id="fnref:A"><a href="#fn:A">1</a></sup></li>
+<li id="fn:B">B note, uses A to test duplicate.<sup class="footnote-ref" id="fnref:A-3"><a href="#fn:A">1</a></sup></li>
 </ol>
 
 </div>
