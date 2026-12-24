@@ -226,6 +226,18 @@ func TestMmarkUnclosedCallouts(t *testing.T) {
 	}
 }
 
+// The search for the closer of emphasis skips links. When every opener is
+// inside link text, each search walked over all the links after it.
+func TestEmphasisInsideLinkTexts(t *testing.T) {
+	const n = 16 * 1024
+	for _, input := range []string{
+		strings.Repeat("*$]([_", n),
+		strings.Repeat("*[_](", n),
+	} {
+		parseWithShortTimeout(t, input)
+	}
+}
+
 // helperFindEmphChar skips autolinks. Looking for one must not scan to the
 // end of the buffer for every '<' that nothing closes.
 func TestEmphasisUnclosedAutolinks(t *testing.T) {
