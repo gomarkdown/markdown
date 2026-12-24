@@ -201,18 +201,28 @@ func (p *Parser) listItem(data []byte, flags *ast.ListType) int {
 	fenceMarker := ""
 	// the columns before the opening fence, which the lines inside it lose
 	fenceIndent := 0
-	// The item has a ~~~ fence before any sublist, so its content must be
-	// parsed as blocks even if the list is tight. Inline parsing turns only
-	// a ``` fence into code.
-	hasTildeFence := false
+	// parseBlocks is set when the content must be parsed as blocks, even if
+	// the list is tight. Inline parsing turns a ``` fence into code, but it
+	// leaves a ~~~ fence, a heading and a nested item's fence as text.
+	parseBlocks := false
 	// A term of a definition list is a single line, so it has no fence.
 	trackFences := p.extensions&FencedCode != 0 && *flags&ast.ListTypeTerm == 0
-	// an item can start with a fence, which then starts after the marker
+	// the first line can start a fence or a heading after the marker of a
+	// nested item, as a later line can
+	first := data[line:i]
+	rest := first
+	if n := max(uliPrefix(first), oliPrefix(first)); n > 0 {
+		rest = first[n:]
+	}
+	nested := len(rest) < len(first)
 	if trackFences {
-		if _, marker := isFenceLine(data[line:i], nil, ""); marker != "" {
+		if _, marker := isFenceLine(rest, nil, ""); marker != "" && (!nested || !isDefinitionList) {
 			fenceMarker, fenceIndent = marker, lineCol
-			hasTildeFence = marker[0] == '~'
+			parseBlocks = marker[0] == '~' || nested
 		}
+	}
+	if len(rest) > 0 && (p.isPrefixHeading(rest) || p.isPrefixSpecialHeading(rest)) {
+		parseBlocks = true
 	}
 	// the column where the content of the item starts
 	contentIndent := min(lineCol, 4)
@@ -267,7 +277,7 @@ gatherlines:
 			fenceIndent = indent
 			opensFence = fenceMarker != ""
 			if opensFence && sublist == 0 && fenceMarker[0] == '~' {
-				hasTildeFence = true
+				parseBlocks = true
 			}
 		}
 
@@ -401,7 +411,7 @@ gatherlines:
 	p.AddBlock(listItem)
 
 	// render the contents of the list item
-	if (*flags&ast.ListItemContainsBlock != 0 || hasTildeFence) && *flags&ast.ListTypeTerm == 0 {
+	if (*flags&ast.ListItemContainsBlock != 0 || parseBlocks) && *flags&ast.ListTypeTerm == 0 {
 		p.Block(rawBytes[:itemEnd])
 	} else {
 		para := &ast.Paragraph{Container: ast.Container{Content: rawBytes[:itemEnd]}}
