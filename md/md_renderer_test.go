@@ -1329,6 +1329,9 @@ func TestRenderOrderedListMarker(t *testing.T) {
 
 	input = parser.NewWithExtensions(parser.CommonExtensions | parser.OrderedListStart).Parse([]byte("3. a\n4. b\n"))
 	testRendering(t, input, "3. a\n4. b\n\n")
+
+	input = parser.NewWithExtensions(parser.CommonExtensions | parser.OrderedListStart).Parse([]byte("0. a\n1. b\n"))
+	testRendering(t, input, "0. a\n1. b\n\n")
 }
 
 func TestRenderParagraphSeparator(t *testing.T) {

@@ -770,6 +770,15 @@ func TestOrderedListStartIndented(t *testing.T) {
 	}
 }
 
+// A list numbered from 0 keeps start="0": 0 is a number here, not "not set".
+func TestOrderedListStartZero(t *testing.T) {
+	p := parser.NewWithExtensions(parser.CommonExtensions | parser.OrderedListStart)
+	got := string(ToHTML([]byte("0. a\n1. b\n"), p, nil))
+	if want := "<ol start=\"0\">\n<li>a</li>\n<li>b</li>\n</ol>\n"; got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
 func TestSec1(t *testing.T) {
 	ext := parser.CommonExtensions |
 		parser.Attributes |

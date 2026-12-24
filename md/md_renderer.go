@@ -436,7 +436,7 @@ func (r *Renderer) list(w io.Writer, node *ast.List, entering bool) ast.WalkStat
 	if node.ListFlags&ast.ListTypeOrdered != 0 {
 		// CommonMark keeps the start number, while the legacy parser uses 0 for 1
 		start := 1
-		if node.Start > 0 || isCommonMarkDoc(node) {
+		if node.Start > 0 || node.ListFlags&ast.ListStartSet != 0 || isCommonMarkDoc(node) {
 			start = node.Start
 		}
 		textutil.MapSet(&r.orderedListCounter, r.listDepth, start)
