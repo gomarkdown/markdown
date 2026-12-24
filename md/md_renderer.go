@@ -937,8 +937,8 @@ func (r *Renderer) heading(w io.Writer, node *ast.Heading, entering bool) ast.Wa
 
 // escapeClosingHashes escapes each # in a run at the end of heading text, which
 // would otherwise be taken as the closing sequence of the heading. The legacy
-// parser strips that run back to the first escaped #, even without a space
-// before it.
+// parser strips that run back to the first escaped #, and without
+// SpaceHeadings even when no space comes before it.
 func escapeClosingHashes(text []byte) []byte {
 	end := len(bytes.TrimRight(text, " "))
 	start := textutil.BackChar(text, end, '#')

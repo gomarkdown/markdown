@@ -95,11 +95,17 @@ func (p *Parser) parseHeadingContent(data []byte, i, end int) (id string, conten
 		}
 	}
 	// strip trailing closing '#' markers and surrounding spaces
+	textEnd := end
 	for end > 0 && data[end-1] == '#' {
 		if isEscape(data, end-1) {
 			break
 		}
 		end--
+	}
+	// with SpaceHeadings a space comes before the closing '#' markers too,
+	// so that "## C#" keeps its '#'
+	if p.extensions&SpaceHeadings != 0 && end > i && !IsSpace(data[end-1]) {
+		end = textEnd
 	}
 	end = textutil.BackChar(data, end, ' ')
 	return id, end

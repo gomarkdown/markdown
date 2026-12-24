@@ -99,3 +99,26 @@ Goodbye
 <h1>Nested header</h1></li>
 </ul></li>
 </ul>
++++
+## C#
++++
+<h2>C#</h2>
++++
+# F# and C##
++++
+<h1>F# and C##</h1>
++++
+# C# #
++++
+<h1>C#</h1>
++++
+# Header ###
++++
+<h1>Header</h1>
++++
+# Header \#
++++
+<h1>Header #</h1>
++++
+# #
++++
