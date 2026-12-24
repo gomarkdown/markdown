@@ -320,6 +320,38 @@ func TestFencedCodeInListItemIndentation(t *testing.T) {
 		// a code span is not a fence
 		"- ```go``` x\n  - y\n",
 		"<ul>\n<li><code>go</code> x\n\n<ul>\n<li>y</li>\n</ul></li>\n</ul>\n",
+
+		// a fence after a blank line, indented to the content of the item
+		"- a\n\n  ```\n  x\n    y\n  ```\n\n- b\n",
+		"<ul>\n<li><p>a</p>\n\n<pre><code>x\n  y\n</code></pre></li>\n\n<li><p>b</p></li>\n</ul>\n",
+
+		// other text after a blank line still needs 4 spaces
+		"- a\n\n  b\n",
+		"<ul>\n<li>a</li>\n</ul>\n\n<p>b</p>\n",
+
+		// a ~~~ fence in a tight item
+		"- a\n  ~~~\n  x\n  ~~~\n- b\n",
+		"<ul>\n<li>a\n<pre><code>x\n</code></pre></li>\n<li>b</li>\n</ul>\n",
+
+		"- ~~~\n  * a\n  ~~~\n",
+		"<ul>\n<li>\n<pre><code>* a\n</code></pre></li>\n</ul>\n",
+
+		// a tab keeps the columns past the fence
+		"- a\n  ```\n  x\n\ty\n  ```\n",
+		"<ul>\n<li>a\n\n<pre><code>x\n  y\n</code></pre>\n</li>\n</ul>\n",
+
+		// a nested item that starts with the fence
+		"- a\n  - ```\n    x\n      y\n    ```\n",
+		"<ul>\n<li>a\n\n<ul>\n<li>\n<pre><code>x\n  y\n</code></pre>\n</li>\n</ul></li>\n</ul>\n",
+
+		"- a\n    -   ```\n        x\n          y\n        ```\n",
+		"<ul>\n<li>a\n\n<ul>\n<li>\n<pre><code>x\n  y\n</code></pre>\n</li>\n</ul></li>\n</ul>\n",
+
+		"- a\n  - ```\n    - x\n    ```\n  - b\n- c\n",
+		"<ul>\n<li>a\n\n<ul>\n<li>\n<pre><code>- x\n</code></pre>\n</li>\n<li>b</li>\n</ul></li>\n<li>c</li>\n</ul>\n",
+
+		"- a\n  1. ```go\n     x\n       y\n     ```\n",
+		"<ul>\n<li>a\n\n<ol>\n<li>\n<pre><code class=\"language-go\">x\n  y\n</code></pre>\n</li>\n</ol></li>\n</ul>\n",
 	}, TestParams{extensions: parser.CommonExtensions})
 }
 

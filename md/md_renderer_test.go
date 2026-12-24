@@ -697,6 +697,9 @@ func TestRenderListItemStartingWithFence(t *testing.T) {
 		"- ```yaml\n  - name: a\n    value: b\n  ```\n- next\n",
 		"1. ```\n   x\n     y\n   ```\n2. b\n",
 		"- ~~~\n  x\n  ~~~\n\n- b\n",
+		"- a\n  - ```\n    x\n      y\n    ```\n",
+		"- a\n  1. ```go\n     x\n       y\n     ```\n",
+		"- a\n\n  ```\n  x\n    y\n  ```\n\n- b\n",
 	} {
 		for name, p := range testParsers {
 			t.Run(name+" "+source, func(t *testing.T) {
