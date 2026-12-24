@@ -233,6 +233,11 @@ func TestRenderLegacyTitleEscapes(t *testing.T) {
 		`[link](/page "b\"c'd")`,
 		`[link](/page 'b"c\'d')`,
 		"| a | b |\n| --- | --- |\n| [link](/page \"a\\|b\\\"c'd\") | kept |\n",
+		// the parser decodes the title, so a literal entity is escaped again
+		`[link](/page "x &amp; y")`,
+		`[link](/page "a\&amp;b")`,
+		`[link](/page "C:\dir")`,
+		`[link](/page "a\"b'c")`,
 	} {
 		testSameHTMLLinkModes(t, testLegacyParser, source)
 	}

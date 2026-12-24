@@ -52,8 +52,8 @@ func hasBalancedParens(text []byte) bool {
 // linkTarget returns the destination and title of a link as written after the
 // label. Both parsers unescape destinations and decode entities. CommonMark
 // needs <> around a destination that is empty or has spaces or control
-// characters. escapePipe backslash-escapes | in the destination and in a
-// CommonMark title so a table cell is not split.
+// characters. escapePipe backslash-escapes | in the destination and in the
+// title so a table cell is not split.
 func linkTarget(dest, title []byte, node ast.Node, escapePipe bool) string {
 	commonMark := isCommonMarkDoc(node)
 	hasSpace := bytes.ContainsFunc(dest, func(c rune) bool { return c <= ' ' || c == 0x7f })
@@ -78,7 +78,7 @@ func linkTarget(dest, title []byte, node ast.Node, escapePipe bool) string {
 	}
 	// CommonMark keeps an empty title, which the HTML renderer writes as title="".
 	if len(title) != 0 || (commonMark && title != nil) {
-		target += " " + quoteTitle(title, commonMark, escapePipe)
+		target += " " + quoteTitle(title, true, commonMark, escapePipe)
 	}
 	return target
 }
@@ -96,24 +96,26 @@ func refTarget(ref *ast.ReferenceDefinition) string {
 		target = "<>"
 	}
 	if len(ref.Title) != 0 {
-		target += " " + quoteTitle(ref.Title, false, false)
+		target += " " + quoteTitle(ref.Title, false, false, false)
 	}
 	return target
 }
 
-// quoteTitle returns a link title with its delimiters. CommonMark titles have
-// decoded escapes and entities, so they are escaped again, and escapePipe
-// escapes | as well. The legacy parser leaves titles in source form, where a
-// quote may already be escaped.
-func quoteTitle(title []byte, commonMark, escapePipe bool) string {
-	if commonMark {
-		title = backslashEscape(title, func(_ int, c byte) bool {
-			return c == '\\' || c == '&' || (c == '|' && escapePipe)
+// quoteTitle returns a link title with its delimiters. The title of a link has
+// decoded escapes and entities, so it is escaped again, and escapePipe escapes
+// | as well. CommonMark escapes every '&', the legacy parser one that starts an
+// entity. The title of a legacy reference definition is in source form
+// (decoded false), where a quote may already be escaped.
+func quoteTitle(title []byte, decoded, commonMark, escapePipe bool) string {
+	if decoded {
+		src := title
+		title = backslashEscape(src, func(i int, c byte) bool {
+			return c == '\\' || c == '&' && (commonMark || startsWithEntity(src[i:])) || (c == '|' && escapePipe)
 		})
 	}
 	// isBare returns true if title[i] is quote and not already escaped.
 	isBare := func(i int, quote byte) bool {
-		return title[i] == quote && (commonMark || (i-textutil.BackChar(title, i, '\\'))%2 == 0)
+		return title[i] == quote && (decoded || (i-textutil.BackChar(title, i, '\\'))%2 == 0)
 	}
 	for _, quote := range [...]byte{'"', '\''} {
 		hasBare := false

@@ -1014,6 +1014,28 @@ func TestAutoLinkEntity(t *testing.T) {
 	}
 }
 
+// As in CommonMark, a link title has its escapes and entities decoded. A
+// backslash escapes only ASCII punctuation.
+func TestLinkTitleEscapes(t *testing.T) {
+	doLinkTestsInline(t, []string{
+		"[t](/u \"x &amp; y &copy; &#169;\")\n",
+		"<p><a href=\"/u\" title=\"x &amp; y © ©\">t</a></p>\n",
+
+		"[t](/u \"a \\\"q\\\" b\") [t](/u 'a \\' b') [t](/u \"a\\*b\")\n",
+		"<p><a href=\"/u\" title=\"a &quot;q&quot; b\">t</a> <a href=\"/u\" title=\"a ' b\">t</a> <a href=\"/u\" title=\"a*b\">t</a></p>\n",
+
+		// an escaped '&' and a backslash that escapes nothing stay
+		"[t](/u \"a\\&amp;b\") [t](/u \"C:\\dir\") [t](/u \"a\\\\b\")\n",
+		"<p><a href=\"/u\" title=\"a&amp;amp;b\">t</a> <a href=\"/u\" title=\"C:\\dir\">t</a> <a href=\"/u\" title=\"a\\b\">t</a></p>\n",
+
+		"![i](/u \"x &amp; y\")\n",
+		"<p><img src=\"/u\" alt=\"i\" title=\"x &amp; y\" /></p>\n",
+
+		"[t]\n\n[t]: /u \"a \\\"q\\\" &amp;\"\n",
+		"<p><a href=\"/u\" title=\"a &quot;q&quot; &amp;\">t</a></p>\n",
+	})
+}
+
 // The parser decodes an entity in a link destination, and an escaped '&' starts
 // none, as in CommonMark.
 func TestLinkDestinationEntity(t *testing.T) {

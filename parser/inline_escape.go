@@ -65,29 +65,59 @@ func unescapeBytes(src []byte) []byte {
 // names, for a link destination or an autolink: "?a=1&amp;b=2" is "?a=1&b=2".
 // An escaped '&' and a name the HTML5 table doesn't know stay as they are.
 func unescapeURL(src []byte) []byte {
-	var out bytes.Buffer
+	return unescapeWithEntities(src, func(i int) bool { return src[i] == '\\' && i+1 < len(src) })
+}
+
+// unescapeTitle decodes the escapes and entities of a link title. As in text, a
+// backslash escapes only ASCII punctuation, so C:\dir keeps its backslash.
+func unescapeTitle(src []byte) []byte {
+	if src == nil {
+		return nil
+	}
+	return unescapeWithEntities(src, func(i int) bool { return isBackslashEscape(src, i) })
+}
+
+// unescapeWithEntities removes the backslash at each i for which isEscape is
+// true and decodes the entities that are not escaped.
+func unescapeWithEntities(src []byte, isEscape func(i int) bool) []byte {
+	if bytes.IndexByte(src, '\\') < 0 && bytes.IndexByte(src, '&') < 0 {
+		return src
+	}
+	out := make([]byte, 0, len(src))
 	for i := 0; i < len(src); i++ {
-		switch c := src[i]; {
-		case c == '\\' && i+1 < len(src):
+		if isEscape(i) {
 			i++
-			out.WriteByte(src[i])
+			out = append(out, src[i])
 			continue
-		case c == '&':
-			if end := findEntityEnd(src, i); end > i {
-				ent := string(src[i:end])
-				// UnescapeString may decode only a prefix of an unknown name
-				// (&notit; becomes "¬it;"); &semi; is the only name that
-				// decodes to a string ending in ';'.
-				if s := html.UnescapeString(ent); s != ent && (!strings.HasSuffix(s, ";") || s == ";") {
-					out.WriteString(s)
-					i = end - 1
-					continue
-				}
+		}
+		if src[i] == '&' {
+			if s, end := decodeEntity(src, i); end > 0 {
+				out = append(out, s...)
+				i = end - 1
+				continue
 			}
 		}
-		out.WriteByte(src[i])
+		out = append(out, src[i])
 	}
-	return out.Bytes()
+	return out
+}
+
+// decodeEntity returns the character that the entity at src[i] names and the
+// index after the entity, or 0 if there is none or HTML5 doesn't know it.
+func decodeEntity(src []byte, i int) (string, int) {
+	end := findEntityEnd(src, i)
+	if end <= i {
+		return "", 0
+	}
+	ent := string(src[i:end])
+	// UnescapeString may decode only a prefix of an unknown name (&notit;
+	// becomes "¬it;"); &semi; is the only name that decodes to a string
+	// ending in ';'.
+	s := html.UnescapeString(ent)
+	if s == ent || strings.HasSuffix(s, ";") && s != ";" {
+		return "", 0
+	}
+	return s, end
 }
 
 // '&' escaped when it doesn't belong to an entity

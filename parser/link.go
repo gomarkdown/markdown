@@ -260,7 +260,7 @@ func link(p *Parser, data []byte, offset int) (int, ast.Node) {
 	case linkNormal:
 		link := &ast.Link{
 			Destination: uLink,
-			Title:       title,
+			Title:       unescapeTitle(title),
 			DeferredID:  linkID,
 		}
 		applyAttribute(link, inlineAttr)
@@ -279,7 +279,7 @@ func link(p *Parser, data []byte, offset int) (int, ast.Node) {
 	case linkImg:
 		image := &ast.Image{
 			Destination: uLink,
-			Title:       title,
+			Title:       unescapeTitle(title),
 		}
 		applyAttribute(image, inlineAttr)
 		ast.AppendChild(image, newTextNode(data[1:txtE]))
