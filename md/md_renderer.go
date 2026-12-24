@@ -511,6 +511,17 @@ func startsWithFence(content []byte) bool {
 	}
 }
 
+// startsWithLongList returns true if the first child of the item is a list and
+// the content has more than one line.
+func startsWithLongList(node *ast.ListItem, content []byte) bool {
+	children := node.GetChildren()
+	if len(children) == 0 {
+		return false
+	}
+	_, ok := children[0].(*ast.List)
+	return ok && bytes.IndexByte(bytes.TrimRight(content, "\n"), '\n') >= 0
+}
+
 func (r *Renderer) listItem(w io.Writer, node *ast.ListItem, entering bool) ast.WalkStatus {
 	if !entering {
 		return ast.GoToNext
@@ -549,8 +560,9 @@ func (r *Renderer) listItem(w io.Writer, node *ast.ListItem, entering bool) ast.
 	// A fence on the first line starts after the marker, and the lines in
 	// it lose only that many columns, so it must start at the indent too. So
 	// must a nested item on the first line that starts with a fence, as its
-	// lines are indented from there.
-	if len(marker) > 0 && len(marker) < indent && startsWithFence(content) {
+	// lines are indented from there, and a nested list with more lines, as its
+	// items must line up.
+	if len(marker) > 0 && len(marker) < indent && (startsWithFence(content) || startsWithLongList(node, content)) {
 		marker += strings.Repeat(" ", indent-len(marker))
 	}
 	r.outs(w, marker)

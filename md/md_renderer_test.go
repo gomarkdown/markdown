@@ -1371,3 +1371,21 @@ func testRendering(t *testing.T, input ast.Node, expected string, opts ...Render
 		t.Errorf("[%s] is not equal to [%s]", result, expected)
 	}
 }
+
+func TestRenderListItemStartingWithList(t *testing.T) {
+	for _, source := range []string{
+		"- - a\n  - b\n- c\n",
+		"1. - a\n   - b\n2. c\n",
+		"- - a\n    - b\n  - c\n",
+		"- - a\n\n  - b\n",
+		"- - - a\n    - b\n  - c\n",
+	} {
+		for name, p := range testParsers {
+			t.Run(name+" "+source, func(t *testing.T) {
+				testSameHTML(t, p, source)
+			})
+		}
+	}
+	testSameHTML(t, testLegacyParser, "term\n: - a\n  - b\n")
+	testRendering(t, testLegacyParser().Parse([]byte("- - a\n  - b\n- c\n")), "-   * a\n    * b\n- c\n\n")
+}

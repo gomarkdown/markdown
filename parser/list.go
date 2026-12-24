@@ -265,6 +265,11 @@ func (p *Parser) listItem(data []byte, flags *ast.ListType) int {
 			parseBlocks = marker[0] == '~' || nested
 		}
 	}
+	// a nested list or a horizontal rule on the first line, as in "- - a"
+	nested = nested && *flags&ast.ListTypeTerm == 0
+	if nested || len(first) > 0 && isHRule(first) {
+		parseBlocks = true
+	}
 	if len(rest) > 0 && (p.isPrefixHeading(rest) || p.isPrefixSpecialHeading(rest)) {
 		parseBlocks = true
 	}
@@ -344,9 +349,25 @@ gatherlines:
 
 			// the columns before chunk
 			chunkIndent := indent
-			// if indent is 4 or more spaces on unordered or ordered lists
-			// we need to add leadingWhiteSpaces + 1 spaces in the beginning of the chunk
-			if indentIndex >= 4 && !definitionItem {
+			if nested && !definitionItem {
+				// the nested list started on the first line, so its items line
+				// up with the content of that line
+				if indent >= 4 || indent > lineCol {
+					chunkIndent = lineCol
+				}
+				var pad int
+				if pad, chunk = stripColumns(data[line:i], lineCol); pad > 0 {
+					chunk = append(bytes.Repeat([]byte(" "), pad), chunk...)
+				}
+				// not indented to the content of the first nested item, so it
+				// is the next item and not a child
+				if n := textutil.SkipChar(chunk, 0, ' '); n < itemPrefix(first) {
+					chunkIndent += n
+					chunk = chunk[n:]
+				}
+			} else if indentIndex >= 4 && !definitionItem {
+				// if indent is 4 or more spaces on unordered or ordered lists
+				// we need to add leadingWhiteSpaces + 1 spaces in the beginning of the chunk
 				leadingWhiteSpaces := textutil.SkipChar(chunk, 0, ' ')
 				chunkIndent = indentIndex - (leadingWhiteSpaces + 1)
 				chunk = data[line+chunkIndent : i]
@@ -386,8 +407,9 @@ gatherlines:
 				}
 			}
 
-			// is this the first item in the nested list?
-			if sublist == 0 {
+			// is this the first item in the nested list? If that began on the
+			// first line, it is parsed with the rest of the item.
+			if sublist == 0 && !nested {
 				sublist = raw.Len()
 				// in the case of dliPrefix we are too late and need to search back for the definition item, which
 				// should be on the previous line, we then adjust sublist to start there.
