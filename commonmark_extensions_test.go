@@ -83,21 +83,18 @@ func TestTableIndentedRow(t *testing.T) {
 		{"|x|y|\n|===|===|\n  |1|2|\n", body + foot},
 		{"  |x||\n", colspan},
 	}
-	for _, test := range tests {
-		input := "|a|b|\n|---|---|\n" + test.rows
-		want := head + test.want + "</table>\n"
+	check := func(input, want string) {
 		legacy := parser.NewWithExtensions(parser.Tables)
 		if got := string(ToHTML([]byte(input), legacy, nil)); got != want {
 			t.Errorf("%q\nwant:\n%s\ngot:\n%s", input, want, got)
 		}
 	}
-
-	input := "a | b\n--|--\n  | y\n"
-	want := head + "<tbody>\n<tr>\n<td></td>\n<td>y</td>\n</tr>\n</tbody>\n</table>\n"
-	legacy := parser.NewWithExtensions(parser.Tables)
-	if got := string(ToHTML([]byte(input), legacy, nil)); got != want {
-		t.Errorf("%q\nwant:\n%s\ngot:\n%s", input, want, got)
+	for _, test := range tests {
+		input := "|a|b|\n|---|---|\n" + test.rows
+		check(input, head+test.want+"</table>\n")
 	}
+
+	check("a | b\n--|--\n  | y\n", head+"<tbody>\n<tr>\n<td></td>\n<td>y</td>\n</tr>\n</tbody>\n</table>\n")
 }
 
 func TestCommonMarkTableIndentedHeader(t *testing.T) {
