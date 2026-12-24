@@ -25,7 +25,7 @@ func escape(p *Parser, data []byte, offset int) (int, ast.Node) {
 	switch {
 	case data[1] == ' ' && p.extensions&NonBlockingSpace != 0:
 		return 2, &ast.NonBlockingSpace{}
-	case data[1] == '\n' && p.extensions&BackslashLineBreak != 0 && len(data) > 2:
+	case data[1] == '\n' && p.extensions&BackslashLineBreak != 0:
 		return 2, &ast.Hardbreak{}
 	}
 

@@ -404,7 +404,10 @@ gatherlines:
 	if (*flags&ast.ListItemContainsBlock != 0 || hasTildeFence) && *flags&ast.ListTypeTerm == 0 {
 		p.Block(rawBytes[:itemEnd])
 	} else {
-		para := &ast.Paragraph{Container: ast.Container{Content: rawBytes[:itemEnd]}}
+		// as in renderParagraph, drop the trailing newline and spaces: there is no
+		// next line to break to
+		content := bytes.TrimRight(rawBytes[:itemEnd], " \n")
+		para := &ast.Paragraph{Container: ast.Container{Content: content}}
 		p.addChild(para)
 	}
 	if sublist > 0 {

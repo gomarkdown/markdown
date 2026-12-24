@@ -471,6 +471,17 @@ func TestNoLineBreakAtEndOfBlock(t *testing.T) {
 		"a\\\n", "<p>a\\</p>\n",
 	}, TestParams{extensions: parser.CommonExtensions | parser.BackslashLineBreak})
 
+	// a break at the end of link text is kept: the paragraph goes on after it
+	doTestsParam(t, []string{
+		"[a\n](u) b\n", "<p><a href=\"u\">a<br>\n</a> b</p>\n",
+	}, TestParams{extensions: parser.CommonExtensions | parser.HardLineBreak})
+	doTestsParam(t, []string{
+		"[a  \n](u) b\n", "<p><a href=\"u\">a<br>\n</a> b</p>\n",
+	}, TestParams{extensions: parser.CommonExtensions})
+	doTestsParam(t, []string{
+		"[a\\\n](u) b\n", "<p><a href=\"u\">a<br>\n</a> b</p>\n",
+	}, TestParams{extensions: parser.CommonExtensions | parser.BackslashLineBreak})
+
 	got := runMarkdown("a[^1]\n\n[^1]: note\n", TestParams{extensions: parser.Footnotes | parser.HardLineBreak})
 	if want := "<li id=\"fn:1\">note</li>"; !strings.Contains(got, want) {
 		t.Errorf("got %q, want it to contain %q", got, want)

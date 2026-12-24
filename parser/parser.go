@@ -424,7 +424,7 @@ func (p *Parser) parseRefsToAST() {
 			flags |= ast.ListItemContainsBlock
 			p.Block(ref.title)
 		} else {
-			p.Inline(item, ref.title)
+			p.Inline(item, bytes.TrimRight(ref.title, " \n"))
 		}
 		flags &^= ast.ListItemBeginningOfList | ast.ListItemContainsBlock
 	}
