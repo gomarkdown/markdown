@@ -122,3 +122,27 @@ Goodbye
 +++
 # #
 +++
++++
+# Header ##  
++++
+<h1>Header</h1>
++++
+# Header	##
++++
+<h1>Header</h1>
++++
+# Header	
++++
+<h1>Header</h1>
++++
+## C#  
++++
+<h2>C#</h2>
++++
+#	Header
++++
+<h1>Header</h1>
++++
+##		Header	##
++++
+<h2>Header</h2>
