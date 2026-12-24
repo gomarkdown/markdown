@@ -134,18 +134,34 @@ func (r *Renderer) OutHRTag(w io.Writer, attrs []string) {
 	r.Outs(w, hr+">")
 }
 
+// smartPrevByte returns ' ' when text starts a block/span or immediately
+// follows a line break or non-breaking space (ignoring empty text nodes that
+// the legacy parser leaves around inline constructs), and 0 otherwise.
+func smartPrevByte(text *ast.Text) byte {
+	if text.Parent == nil {
+		return 0
+	}
+	prev := ast.GetPrevNode(text)
+	for {
+		t, ok := prev.(*ast.Text)
+		if !ok || len(t.Literal) > 0 {
+			break
+		}
+		prev = ast.GetPrevNode(t)
+	}
+	switch prev.(type) {
+	case nil, *ast.Softbreak, *ast.Hardbreak, *ast.NonBlockingSpace:
+		return ' '
+	}
+	return 0
+}
+
 // Text writes ast.Text node
 func (r *Renderer) Text(w io.Writer, text *ast.Text) {
 	if r.Opts.Flags&Smartypants != 0 {
 		r.textBuf.Reset()
 		EscapeHTML(&r.textBuf, text.Literal)
-		// Nothing comes before the first text of a block or a span, so a quote
-		// there opens, as one after a space does.
-		var previous byte
-		if text.Parent != nil && ast.GetFirstChild(text.Parent) == ast.Node(text) {
-			previous = ' '
-		}
-		r.sr.process(w, r.textBuf.Bytes(), previous)
+		r.sr.process(w, r.textBuf.Bytes(), smartPrevByte(text))
 	} else {
 		// The parsers decode entities, so an entity left in the text, even of
 		// a link, was escaped and is shown as written.

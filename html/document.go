@@ -54,7 +54,7 @@ func (r *Renderer) writeDocumentHeader(w io.Writer) {
 	var title bytes.Buffer
 	EscapeHTML(&title, []byte(r.Opts.Title))
 	if r.Opts.Flags&Smartypants != 0 {
-		r.sr.Process(w, title.Bytes())
+		r.sr.process(w, title.Bytes(), ' ')
 	} else {
 		title.WriteTo(w)
 	}
