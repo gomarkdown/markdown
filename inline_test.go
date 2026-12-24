@@ -1036,6 +1036,29 @@ func TestLinkTitleEscapes(t *testing.T) {
 	})
 }
 
+// As in CommonMark, a title can be in parentheses, which it can only have
+// escaped. Otherwise they stay part of the destination.
+func TestLinkTitleInParentheses(t *testing.T) {
+	doLinkTestsInline(t, []string{
+		"[t](/u (title)) [t](/u (a \\) \\( b)) [t](/u  (title)  )\n",
+		"<p><a href=\"/u\" title=\"title\">t</a> <a href=\"/u\" title=\"a ) ( b\">t</a> <a href=\"/u\" title=\"title\">t</a></p>\n",
+
+		"[t](/u\n(title)) [t](/a(b) (title)) [t](<a b> (title))\n",
+		"<p><a href=\"/u\" title=\"title\">t</a> <a href=\"/a(b)\" title=\"title\">t</a> <a href=\"a b\" title=\"title\">t</a></p>\n",
+
+		"![i](/u (x &amp; y))\n",
+		"<p><img src=\"/u\" alt=\"i\" title=\"x &amp; y\" /></p>\n",
+
+		// an empty title is none, as with quotes
+		"[t](/u ())\n",
+		"<p><a href=\"/u\">t</a></p>\n",
+
+		// not a title: a '(' inside, or text after it
+		"[t](/u (a (b) c)) [t](/u (x) y)\n",
+		"<p><a href=\"/u (a (b) c)\">t</a> <a href=\"/u (x) y\">t</a></p>\n",
+	})
+}
+
 // The parser decodes an entity in a link destination, and an escaped '&' starts
 // none, as in CommonMark.
 func TestLinkDestinationEntity(t *testing.T) {
