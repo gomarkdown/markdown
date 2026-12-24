@@ -593,6 +593,21 @@ func TestListItemStartsWithBlockQuote(t *testing.T) {
 
 		"- text\n  > a\n",
 		"<ul>\n<li>text</li>\n</ul>\n\n<blockquote>\n<p>a</p>\n</blockquote>\n",
+
+		// deeply nested items and wide markers (>= 8 columns before '>')
+		"- - - - > a\n        > b\n- next\n",
+		"<ul>\n<li>\n\n<ul>\n<li>\n\n<ul>\n<li>\n\n<ul>\n<li>\n<blockquote>\n<p>a\nb</p>\n</blockquote>\n</li>\n</ul></li>\n</ul></li>\n</ul></li>\n<li>next</li>\n</ul>\n",
+
+		"100000. > a\n        > b\n",
+		"<ol>\n<li>\n<blockquote>\n<p>a\nb</p>\n</blockquote>\n</li>\n</ol>\n",
+
+		// nested item starting with a block quote on a later line
+		"- a\n  - > b\n    > c\n  - d\n",
+		"<ul>\n<li>a\n\n<ul>\n<li>\n<blockquote>\n<p>b\nc</p>\n</blockquote>\n</li>\n<li>d</li>\n</ul></li>\n</ul>\n",
+
+		// after a blank line and another paragraph, an insufficiently indented quote ends the list
+		"- > a\n\n    text\n  > b\n",
+		"<ul>\n<li>\n<blockquote>\n<p>a</p>\n</blockquote>\n\n<p>text</p></li>\n</ul>\n\n<blockquote>\n<p>b</p>\n</blockquote>\n",
 	}, TestParams{extensions: parser.CommonExtensions})
 }
 

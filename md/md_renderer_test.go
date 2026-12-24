@@ -746,6 +746,24 @@ func TestRenderManyAmpersandsLinear(t *testing.T) {
 	testSameHTML(t, parser.NewCommonMark, source)
 }
 
+func TestRenderListItemStartingWithBlockQuote(t *testing.T) {
+	for _, source := range []string{
+		"- > a\n- next\n",
+		"1. > a\n   >\n   > b\n2. next\n",
+		"- > a\n  >\n  > b\n",
+		"- - > a\n    >\n    > b\n- next\n",
+		"- a\n  - > b\n    >\n    > c\n  - d\n",
+		"- > ```go\n  > x\n  > ```\n",
+	} {
+		for name, p := range testParsers {
+			t.Run(name+" "+source, func(t *testing.T) {
+				testSameHTML(t, p, source)
+			})
+		}
+	}
+	testSameHTML(t, testLegacyParser, "term\n: > a\n  >\n  > b\n")
+}
+
 func TestRenderShortcutReferenceBeforeParenthesis(t *testing.T) {
 	for _, source := range []string{
 		"[a][] (b) c\n\n[a]: /x\n",

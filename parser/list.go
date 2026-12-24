@@ -147,6 +147,16 @@ func nestedItemPrefixes(data []byte, startCol int) ([]byte, int) {
 	return rest, col - startCol
 }
 
+// isListQuoteLine reports whether fullLine (whose up-to-4-column stripped tail
+// is chunk) continues a block quote that starts at column quoteCol.
+func isListQuoteLine(fullLine, chunk []byte, quoteCol int) bool {
+	if quotePrefix(chunk) > 0 {
+		return true
+	}
+	pad, rest := stripColumns(fullLine, quoteCol)
+	return pad <= 3 && quotePrefix(withPad(pad, rest)) > 0
+}
+
 // trackListFence updates marker and reports whether this line belongs to an
 // indented fence or starts an unindented fence that ends the list.
 func trackListFence(fullLine, chunk []byte, indent, fenceCol int, marker *string) (verbatim, endList bool) {
@@ -258,8 +268,14 @@ func (p *Parser) listItem(data []byte, flags *ast.ListType) int {
 	if len(rest) > 0 && (p.isPrefixHeading(rest) || p.isPrefixSpecialHeading(rest)) {
 		parseBlocks = true
 	}
-	startsWithQuote := quotePrefix(rest) > 0
-	if startsWithQuote {
+	// track an active block quote started on the first line of this item (or of
+	// a nested item on a later line) so its continuation lines keep the columns
+	// needed by any nested items
+	quoteActive := false
+	quoteIndent, quoteNest, quoteMinIndent := 0, 0, 0
+	if *flags&ast.ListTypeTerm == 0 && quotePrefix(rest) > 0 {
+		quoteActive = true
+		quoteIndent, quoteNest, quoteMinIndent = lineCol, nestCols, min(lineCol, 4)
 		parseBlocks = true
 	}
 	// the column where the content of the item starts
@@ -279,6 +295,7 @@ gatherlines:
 		// and move on to the next line
 		var blank bool
 		if i, blank = nextGatheredLine(data, line, i, &containsBlankLine); blank {
+			quoteActive = false
 			line = i
 			continue
 		}
@@ -352,13 +369,20 @@ gatherlines:
 				*flags |= ast.ListItemContainsBlock
 			}
 
-			// A nested item can start with a fence. Its lines must then lose
-			// only the columns that its first line loses, as the nested item
-			// needs them at its content column.
-			if trackFences && !definitionItem {
+			// A nested item can start with a fence or a block quote. Its lines
+			// must then lose only the columns that its first line loses, as the
+			// nested item needs them at its content column.
+			quoteActive = false
+			if !definitionItem {
 				rest, nestCols := nestedItemPrefixes(chunk, chunkIndent)
-				if _, marker := isFenceLine(rest, nil, ""); marker != "" {
-					fenceMarker, fenceIndent, fenceNest = marker, chunkIndent, nestCols
+				if trackFences {
+					if _, marker := isFenceLine(rest, nil, ""); marker != "" {
+						fenceMarker, fenceIndent, fenceNest = marker, chunkIndent, nestCols
+					}
+				}
+				if quotePrefix(rest) > 0 {
+					quoteActive = true
+					quoteIndent, quoteNest, quoteMinIndent = chunkIndent, nestCols, min(chunkIndent+nestCols, 4)
 				}
 			}
 
@@ -382,11 +406,11 @@ gatherlines:
 			}
 			*flags |= ast.ListItemContainsBlock
 
-		// the next line of the block quote that the item starts with. It keeps
-		// the columns that a nested item needs.
-		case startsWithQuote && sublist == 0 && !containsBlankLine && quotePrefix(chunk) > 0 && indent >= contentIndent:
+		// the next line of the block quote that the item (or a nested item)
+		// starts with. It keeps the columns that any nested items need.
+		case quoteActive && indent >= quoteMinIndent && isListQuoteLine(data[line:i], chunk, quoteIndent+quoteNest):
 			var pad int
-			pad, chunk = stripColumns(data[line:i], lineCol)
+			pad, chunk = stripColumns(data[line:i], quoteIndent)
 			raw.WriteString(strings.Repeat(" ", pad))
 
 		case quotePrefix(chunk) > 0 && indent < 4:
