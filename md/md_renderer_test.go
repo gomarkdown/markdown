@@ -700,6 +700,9 @@ func TestRenderListItemStartingWithFence(t *testing.T) {
 		"- a\n  - ```\n    x\n      y\n    ```\n",
 		"- a\n  1. ```go\n     x\n       y\n     ```\n",
 		"- a\n\n  ```\n  x\n    y\n  ```\n\n- b\n",
+		// a nested item on the first line that starts with a fence
+		"- - ```go\n    x\n      y\n    ```\n- next\n",
+		"1. - ```go\n     x\n     ```\n2. next\n",
 	} {
 		for name, p := range testParsers {
 			t.Run(name+" "+source, func(t *testing.T) {
@@ -707,7 +710,9 @@ func TestRenderListItemStartingWithFence(t *testing.T) {
 			})
 		}
 	}
+	testSameHTML(t, testLegacyParser, "T\n: - ```go\n    x\n    ```\n")
 	testRendering(t, testLegacyParser().Parse([]byte("- ```\n  x\n  ```\n")), "-   ```\n    x\n    ```\n\n")
+	testRendering(t, testLegacyParser().Parse([]byte("- - ```\n    x\n    ```\n")), "-   *   ```\n        x\n        ```\n\n")
 }
 
 func TestRenderShortcutReferenceBeforeParenthesis(t *testing.T) {

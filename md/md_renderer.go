@@ -486,6 +486,31 @@ func bulletChar(item *ast.ListItem) byte {
 	return '-'
 }
 
+// startsWithFence reports whether the rendered content of a list item starts
+// with a fence, also after the markers of nested items, as in "*   ```go".
+func startsWithFence(content []byte) bool {
+	for {
+		if bytes.HasPrefix(content, []byte("```")) || bytes.HasPrefix(content, []byte("~~~")) {
+			return true
+		}
+		i := 0
+		if len(content) > 0 && strings.IndexByte("-*+", content[0]) >= 0 {
+			i = 1
+		} else {
+			i = textutil.SkipDigits(content, 0)
+			if i == 0 || !textutil.ByteAt(content, i, '.') && !textutil.ByteAt(content, i, ')') {
+				return false
+			}
+			i++
+		}
+		// a marker is followed by a space
+		if !textutil.ByteAt(content, i, ' ') {
+			return false
+		}
+		content = content[textutil.SkipChar(content, i, ' '):]
+	}
+}
+
 func (r *Renderer) listItem(w io.Writer, node *ast.ListItem, entering bool) ast.WalkStatus {
 	if !entering {
 		return ast.GoToNext
@@ -522,8 +547,10 @@ func (r *Renderer) listItem(w io.Writer, node *ast.ListItem, entering bool) ast.
 	list, _ := node.Parent.(*ast.List)
 	content := r.renderBlocks(node, list != nil && list.Tight)
 	// A fence on the first line starts after the marker, and the lines in
-	// it lose only that many columns, so it must start at the indent too.
-	if len(marker) < indent && (bytes.HasPrefix(content, []byte("```")) || bytes.HasPrefix(content, []byte("~~~"))) {
+	// it lose only that many columns, so it must start at the indent too. So
+	// must a nested item on the first line that starts with a fence, as its
+	// lines are indented from there.
+	if len(marker) < indent && startsWithFence(content) {
 		marker += strings.Repeat(" ", indent-len(marker))
 	}
 	r.outs(w, marker)
