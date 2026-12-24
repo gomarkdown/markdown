@@ -469,6 +469,40 @@ func TestFencedCodeInListItemIndentation(t *testing.T) {
 
 // The first line of an item can start a heading, or a nested item with a fence,
 // as a later line can. Text that is not a heading stays text.
+// A list or a horizontal rule on the first line of a tight list item is a block.
+func TestListItemStartingWithList(t *testing.T) {
+	tests := []string{
+		"- - a\n",
+		"<ul>\n<li>\n\n<ul>\n<li>a</li>\n</ul></li>\n</ul>\n",
+
+		"- - a\n  - b\n- c\n",
+		"<ul>\n<li>\n\n<ul>\n<li>a</li>\n<li>b</li>\n</ul></li>\n<li>c</li>\n</ul>\n",
+
+		"1. - a\n   - b\n2. c\n",
+		"<ol>\n<li>\n\n<ul>\n<li>a</li>\n<li>b</li>\n</ul></li>\n<li>c</li>\n</ol>\n",
+
+		// indented by 4, but not to the content of the first nested item
+		"1. - a\n    - b\n2. c\n",
+		"<ol>\n<li>\n\n<ul>\n<li>a</li>\n<li>b</li>\n</ul></li>\n<li>c</li>\n</ol>\n",
+
+		"-   1. a\n    2. b\n",
+		"<ul>\n<li>\n\n<ol>\n<li>a</li>\n<li>b</li>\n</ol></li>\n</ul>\n",
+
+		"- - a\n    - b\n  - c\n",
+		"<ul>\n<li>\n\n<ul>\n<li>a\n\n<ul>\n<li>b</li>\n</ul></li>\n<li>c</li>\n</ul></li>\n</ul>\n",
+
+		"- - a\n\n\t- b\n",
+		"<ul>\n<li>\n<ul>\n<li><p>a</p>\n\n<ul>\n<li>b</li>\n</ul></li>\n</ul></li>\n</ul>\n",
+
+		"- ***\n- b\n",
+		"<ul>\n<li>\n<hr>\n</li>\n<li>b</li>\n</ul>\n",
+
+		"- 1.5 kg\n- -a\n",
+		"<ul>\n<li>1.5 kg</li>\n<li>-a</li>\n</ul>\n",
+	}
+	doTestsParam(t, tests, TestParams{extensions: parser.CommonExtensions})
+}
+
 func TestListItemFirstLineBlocks(t *testing.T) {
 	doTestsParam(t, []string{
 		"- # Title\n- next\n",
