@@ -981,6 +981,10 @@ func TestAutoLink(t *testing.T) {
 
 		"https://example.com/a\\? end\n",
 		"<p><a href=\"https://example.com/a?\">https://example.com/a?</a> end</p>\n",
+
+		// an even run of backslashes escapes itself, not the trailing punctuation
+		"https://example.com/a\\\\. end\n",
+		"<p><a href=\"https://example.com/a\\\">https://example.com/a\\</a>. end</p>\n",
 	}
 	doLinkTestsInline(t, tests)
 }
@@ -1393,6 +1397,25 @@ func TestFootnoteReferenceOverrideUsedTwice(t *testing.T) {
 	exp := `<p>a<sup class="footnote-ref" id="fnref:o"><a href="#fn:o">1</a></sup> b<sup class="footnote-ref" id="fnref:o-2"><a href="#fn:o">1</a></sup></p>`
 	if !strings.HasPrefix(got, exp) || strings.Count(got, "<li ") != 1 {
 		t.Errorf("got %q", got)
+	}
+}
+
+// When a repeated footnote claims another footnote's natural fnref id (fnref:x-2),
+// the second footnote's return link must point at its own suffixed ref (fnref:x-2-2).
+func TestFootnoteReturnLinkCollision(t *testing.T) {
+	p := parser.NewWithExtensions(parser.CommonExtensions | parser.Footnotes)
+	r := html.NewRenderer(html.RendererOptions{Flags: html.FootnoteReturnLinks})
+	got := string(ToHTML([]byte("a[^x] b[^x] c[^x-2]\n\n[^x]: first\n[^x-2]: second\n"), p, r))
+	for _, want := range []string{
+		`id="fnref:x"`,
+		`id="fnref:x-2"`,
+		`id="fnref:x-2-2"`,
+		`<li id="fn:x">first <a class="footnote-return" href="#fnref:x">`,
+		`<li id="fn:x-2">second <a class="footnote-return" href="#fnref:x-2-2">`,
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("got %q, want it to contain %q", got, want)
+		}
 	}
 }
 

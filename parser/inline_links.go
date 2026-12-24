@@ -256,7 +256,7 @@ func trimLinkEnd(data []byte, end int) int {
 				break
 			}
 			excess[i]--
-		} else if strings.IndexByte("?!.,:;'\"", c) < 0 || data[end-2] == '\\' || end == entityEnd {
+		} else if strings.IndexByte("?!.,:;'\"", c) < 0 || isEscape(data, end-1) || end == entityEnd {
 			break
 		}
 		end--

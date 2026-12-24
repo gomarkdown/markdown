@@ -354,6 +354,17 @@ func TestQuoteTabIndentation(t *testing.T) {
 
 		"> ```\n> \ty\n> \t```\n",
 		"<blockquote>\n<pre><code>\ty\n</code></pre>\n</blockquote>\n",
+
+		// two spaces + '>' + tab: the tab only supplies the optional space after '>'
+		"  >\tfoo\n",
+		"<blockquote>\n<p>foo</p>\n</blockquote>\n",
+
+		"> ```\n  >\tfoo\n  >\t\tbar\n  >\t```\n",
+		"<blockquote>\n<pre><code>foo\n\tbar\n</code></pre>\n</blockquote>\n",
+
+		// two tabs after '>' make an indented code block, not a fence opener
+		">\t\t```\n\noutside\n\n```\n",
+		"<blockquote>\n<pre><code>  ```\n</code></pre>\n</blockquote>\n\n<p>outside</p>\n\n<p>```</p>\n",
 	}, TestParams{extensions: parser.CommonExtensions})
 }
 
@@ -374,6 +385,10 @@ func TestFencedCodeInDefinitionIndentation(t *testing.T) {
 		// a term that looks like a fence
 		"```\n: x\n",
 		"<dl>\n<dt>```</dt>\n<dd>x</dd>\n</dl>\n",
+
+		// a line starting with ':' without a space/tab does not continue a definition list
+		"Term\n: def\n\npara\n:notadef\n",
+		"<dl>\n<dt>Term</dt>\n<dd>def</dd>\n</dl>\n\n<p>para\n:notadef</p>\n",
 	}, TestParams{extensions: parser.CommonExtensions | parser.DefinitionLists})
 }
 
@@ -504,6 +519,14 @@ func TestListItemFirstLineBlocks(t *testing.T) {
 		// on a later line
 		"- a\n  - - ```\n      x\n      ```\n",
 		"<ul>\n<li>a\n\n<ul>\n<li>\n\n<ul>\n<li>\n<pre><code>x\n</code></pre>\n</li>\n</ul></li>\n</ul></li>\n</ul>\n",
+
+		// extra spaces after a nested marker before a heading
+		"- -  # Nested\n- next\n",
+		"<ul>\n<li>\n\n<ul>\n<li>\n<h1>Nested</h1></li>\n</ul></li>\n<li>next</li>\n</ul>\n",
+
+		// deeply nested fence closes cleanly even past 7 columns of indent
+		"- - - - ```go\n        x\n        ```\n\n  > quote\n",
+		"<ul>\n<li>\n\n<ul>\n<li>\n\n<ul>\n<li>\n\n<ul>\n<li>\n<pre><code class=\"language-go\">x\n</code></pre>\n</li>\n</ul></li>\n</ul></li>\n</ul></li>\n</ul>\n\n<blockquote>\n<p>quote</p>\n</blockquote>\n",
 	}, TestParams{extensions: parser.CommonExtensions})
 }
 

@@ -123,17 +123,48 @@ func stripColumns(line []byte, n int) (pad int, rest []byte) {
 	return pad, line[i:]
 }
 
+// nestedItemPrefixes skips the markers of any nested list items at the start
+// of data (each followed by spaces, as listItem skips them) and returns the
+// remaining slice and the number of columns skipped from startCol.
+func nestedItemPrefixes(data []byte, startCol int) ([]byte, int) {
+	col := startCol
+	rest := data
+	for {
+		n := itemPrefix(rest)
+		if n == 0 {
+			break
+		}
+		n = textutil.SkipChar(rest, n, ' ')
+		for _, c := range rest[:n] {
+			if c == '\t' {
+				col += 4 - col%4
+			} else {
+				col++
+			}
+		}
+		rest = rest[n:]
+	}
+	return rest, col - startCol
+}
+
 // trackListFence updates marker and reports whether this line belongs to an
 // indented fence or starts an unindented fence that ends the list.
-func trackListFence(line []byte, indent int, marker *string) (verbatim, endList bool) {
+func trackListFence(fullLine, chunk []byte, indent, fenceCol int, marker *string) (verbatim, endList bool) {
 	if *marker != "" && indent > 0 {
-		if _, closing := isFenceLine(line, nil, *marker); closing != "" {
+		if _, closing := isFenceLine(chunk, nil, *marker); closing != "" {
 			*marker = ""
+		} else if fenceCol > indent {
+			pad, rest := stripColumns(fullLine, fenceCol)
+			if pad <= 3 {
+				if _, closing := isFenceLine(withPad(pad, rest), nil, *marker); closing != "" {
+					*marker = ""
+				}
+			}
 		}
 		return true, false
 	}
 	*marker = ""
-	_, opening := isFenceLine(line, nil, "")
+	_, opening := isFenceLine(chunk, nil, "")
 	if opening == "" {
 		return false, false
 	}
@@ -215,14 +246,11 @@ func (p *Parser) listItem(data []byte, flags *ast.ListType) int {
 	// the first line can start a fence or a heading after the markers of
 	// nested items, as a later line can
 	first := data[line:i]
-	rest := first
-	for n := itemPrefix(rest); n > 0; n = itemPrefix(rest) {
-		rest = rest[n:]
-	}
+	rest, nestCols := nestedItemPrefixes(first, lineCol)
 	nested := len(rest) < len(first)
 	if trackFences {
 		if _, marker := isFenceLine(rest, nil, ""); marker != "" {
-			fenceMarker, fenceIndent, fenceNest = marker, lineCol, len(first)-len(rest)
+			fenceMarker, fenceIndent, fenceNest = marker, lineCol, nestCols
 			parseBlocks = marker[0] == '~' || nested
 		}
 	}
@@ -257,7 +285,7 @@ gatherlines:
 
 		opensFence := false
 		if trackFences {
-			verbatim, endList := trackListFence(chunk, indent, &fenceMarker)
+			verbatim, endList := trackListFence(data[line:i], chunk, indent, fenceIndent+fenceNest, &fenceMarker)
 			if endList {
 				*flags |= ast.ListItemEndOfList
 				break gatherlines
@@ -323,12 +351,9 @@ gatherlines:
 			// only the columns that its first line loses, as the nested item
 			// needs them at its content column.
 			if trackFences && !definitionItem {
-				prefix := 0
-				for n := itemPrefix(chunk[prefix:]); n > 0; n = itemPrefix(chunk[prefix:]) {
-					prefix += n
-				}
-				if _, marker := isFenceLine(chunk[prefix:], nil, ""); marker != "" {
-					fenceMarker, fenceIndent, fenceNest = marker, chunkIndent, prefix
+				rest, nestCols := nestedItemPrefixes(chunk, chunkIndent)
+				if _, marker := isFenceLine(rest, nil, ""); marker != "" {
+					fenceMarker, fenceIndent, fenceNest = marker, chunkIndent, nestCols
 				}
 			}
 
@@ -375,7 +400,7 @@ gatherlines:
 				for next < len(data)-1 && data[next] == '\n' {
 					next++
 				}
-				if next >= len(data)-1 || data[next] != ':' {
+				if dliPrefix(data[next:]) == 0 {
 					*flags |= ast.ListItemEndOfList
 				}
 			} else {

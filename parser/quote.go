@@ -23,10 +23,10 @@ func (p *Parser) prefixedBlockContent(data []byte, prefix string) ([]byte, int) 
 	for beg < len(data) {
 		end = skipUntilChar(data, beg, '\n')
 		end = textutil.SkipCharN(data, end, '\n', 1)
+		pad := 0
 		content := data[beg:end]
 		if pre := hasPrefix(content); pre > 0 {
 			line := content
-			var pad int
 			pad, content = prefixedLineContent(line, pre)
 			if fenceMarker != "" && pad > 0 {
 				// The code in a fence keeps its tabs, except the one that
@@ -48,8 +48,8 @@ func (p *Parser) prefixedBlockContent(data []byte, prefix string) ([]byte, int) 
 			break
 		}
 		raw.Write(content)
-		if p.extensions&FencedCode != 0 {
-			if _, marker := isFenceLine(content, nil, fenceMarker); marker != "" {
+		if p.extensions&FencedCode != 0 && pad <= 3 {
+			if _, marker := isFenceLine(withPad(pad, content), nil, fenceMarker); marker != "" {
 				if fenceMarker != "" {
 					fenceMarker = ""
 				} else if p.blockIndex.hasPrefixedFenceCloser(data, end, marker, prefix) {
@@ -80,8 +80,12 @@ func prefixedLineContent(line []byte, pre int) (pad int, rest []byte) {
 	start := pre
 	if line[pre-1] != ' ' {
 		start++
-	}
-	if start%4 == 0 {
+		if start%4 == 0 {
+			// The tab after the prefix ends at the next tab stop and only
+			// supplies the optional space; what follows starts on a tab stop.
+			return 0, line[pre+1:]
+		}
+	} else if start%4 == 0 {
 		return 0, line[pre:]
 	}
 	col := pre

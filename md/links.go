@@ -49,6 +49,25 @@ func hasBalancedParens(text []byte) bool {
 	return depth == 0
 }
 
+// hasSpaceParenTitle reports whether dest ends with a parenthesized group
+// preceded by whitespace, which the legacy parser reads as a title in
+// parentheses when the link has no title.
+func hasSpaceParenTitle(dest []byte) bool {
+	end := len(bytes.TrimRight(dest, " \t\n\r\f\v"))
+	if end < 3 || dest[end-1] != ')' {
+		return false
+	}
+	for i := end - 2; i > 0; i-- {
+		if dest[i] == '(' {
+			return dest[i-1] <= ' '
+		}
+		if dest[i] == ')' {
+			return false
+		}
+	}
+	return false
+}
+
 // linkTarget returns the destination and title of a link as written after the
 // label. Both parsers unescape destinations and decode entities. CommonMark
 // needs <> around a destination that is empty or has spaces or control
@@ -63,7 +82,7 @@ func linkTarget(dest, title []byte, node ast.Node, escapePipe bool) string {
 			return c == '\\' || c == '&' || c == '<' || c == '>'
 		})) + ">"
 	} else {
-		parens := !hasBalancedParens(dest)
+		parens := !hasBalancedParens(dest) || (!commonMark && len(title) == 0 && hasSpaceParenTitle(dest))
 		target = string(backslashEscape(dest, func(i int, c byte) bool {
 			// the legacy parser decodes an entity, so a literal one must be
 			// escaped, but ?a=1&b=2 can stay as it is

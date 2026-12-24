@@ -94,6 +94,9 @@ func (r *Renderer) listItemExit(w io.Writer, listItem *ast.ListItem) {
 		slug := Slugify(listItem.RefLink)
 		prefix := r.Opts.FootnoteAnchorPrefix
 		link := r.Opts.FootnoteReturnLinkContents
+		if first, ok := r.footnoteFirstRef[prefix+string(slug)]; ok {
+			prefix, slug = "", []byte(first)
+		}
 		s := FootnoteReturnLink(prefix, link, slug)
 		r.Outs(w, s)
 	}

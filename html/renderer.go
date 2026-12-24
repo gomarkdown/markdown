@@ -48,6 +48,9 @@ func (r *Renderer) footnoteRef(node *ast.Link) string {
 		r.footnoteRefIDs[urlFrag] = n
 	}
 	r.footnoteRefIDs[refFrag] = 0
+	if _, seen := r.footnoteFirstRef[urlFrag]; !seen {
+		textutil.MapSet(&r.footnoteFirstRef, urlFrag, refFrag)
+	}
 	return footnoteRef(urlFrag, refFrag, node.NoteID)
 }
 

@@ -550,7 +550,7 @@ func (r *Renderer) listItem(w io.Writer, node *ast.ListItem, entering bool) ast.
 	// it lose only that many columns, so it must start at the indent too. So
 	// must a nested item on the first line that starts with a fence, as its
 	// lines are indented from there.
-	if len(marker) < indent && startsWithFence(content) {
+	if len(marker) > 0 && len(marker) < indent && startsWithFence(content) {
 		marker += strings.Repeat(" ", indent-len(marker))
 	}
 	r.outs(w, marker)
@@ -728,12 +728,32 @@ func nextNonEmptyNode(node ast.Node) ast.Node {
 // startsWithEntity returns true if text, which starts with &, would be parsed
 // as an entity.
 func startsWithEntity(text []byte) bool {
-	i := textutil.SkipCharN(text, 1, '#', 1)
-	start := i
-	for i < len(text) && text[i] < 0x80 && isWordChar(text[i]) {
+	return startsWithEntityAcross(text, nil)
+}
+
+// startsWithEntityAcross reports whether head (which starts with '&') followed
+// by tail starts with an entity, without concatenating them.
+func startsWithEntityAcross(head, tail []byte) bool {
+	i := textutil.SkipCharN(head, 1, '#', 1)
+	n := i
+	for i < len(head) && head[i] < 0x80 && isWordChar(head[i]) {
 		i++
 	}
-	return i > start && textutil.ByteAt(text, i, ';')
+	if i < len(head) {
+		return i > n && head[i] == ';'
+	}
+	if len(tail) == 0 {
+		return false
+	}
+	j := 0
+	if i == 1 && tail[0] == '#' {
+		j = 1
+	}
+	startJ := j
+	for j < len(tail) && tail[j] < 0x80 && isWordChar(tail[j]) {
+		j++
+	}
+	return (i > n || j > startJ) && textutil.ByteAt(tail, j, ';')
 }
 
 func isWordChar(c byte) bool {
@@ -766,14 +786,13 @@ func escapeText(clean []byte, text *ast.Text) []byte {
 			_, nextIsLink := nextNonEmptyNode(text).(*ast.Link)
 			needsEscape = i == last && nextIsLink
 		case '&':
-			rest := clean[i:]
-			needsEscape = startsWithEntity(rest)
-			if next, ok := nextNonEmptyNode(text).(*ast.Text); ok && !needsEscape && bytes.IndexByte(rest, ';') < 0 {
+			var tail []byte
+			if next, ok := nextNonEmptyNode(text).(*ast.Text); ok {
 				// the parsers split text at some characters, as in "&amp" ";",
 				// so the entity can end in the next node
-				rest = append(append([]byte{}, rest...), next.Literal...)
-				needsEscape = startsWithEntity(rest)
+				tail = next.Literal
 			}
+			needsEscape = startsWithEntityAcross(clean[i:], tail)
 		}
 		if needsEscape {
 			res = append(res, '\\')

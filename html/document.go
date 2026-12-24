@@ -17,6 +17,7 @@ func (r *Renderer) RenderHeader(w io.Writer, doc ast.Node) {
 	r.headingIDs = make(map[string]int)
 	r.headingAnchors = nil
 	r.footnoteRefIDs = make(map[string]int)
+	r.footnoteFirstRef = nil
 	root, ok := doc.(*ast.Document)
 	r.commonMark = ok && root.CommonMark
 	r.writeDocumentHeader(w)

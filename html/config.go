@@ -91,6 +91,10 @@ type Renderer struct {
 	// so a footnote referenced more than once does not repeat an id. The
 	// value is the next suffix to try for the id.
 	footnoteRefIDs map[string]int
+	// footnoteFirstRef maps a footnote's urlFrag to the fnref fragment written
+	// for its first reference, so its return link points there even when an
+	// earlier repeated footnote claimed urlFrag as a suffixed fnref id.
+	footnoteFirstRef map[string]string
 }
 
 // headingAnchor is the output id of a heading and the HeadingID it was built from.

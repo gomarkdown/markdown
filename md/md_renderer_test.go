@@ -373,6 +373,11 @@ func TestRenderLinkDestinations(t *testing.T) {
 	}
 	// an '&' that starts no entity stays as it is
 	testRendering(t, testLegacyParser().Parse([]byte("[l](/?a=1&b=2)\n")), "[l](/?a=1&b=2)\n\n")
+	// a legacy destination ending in " (...)" must escape its parens so it isn't
+	// re-parsed as a parenthesized title
+	for _, source := range []string{`[t](</u (a)>)`, `[t](/u \(a\))`, `[t](</u (a) (b)>)`} {
+		testSameHTML(t, testLegacyParser, source)
+	}
 }
 
 // A CommonMark destination with spaces doesn't come from the parser, which
@@ -727,8 +732,18 @@ func TestRenderListItemStartingWithFence(t *testing.T) {
 		}
 	}
 	testSameHTML(t, testLegacyParser, "T\n: - ```go\n    x\n    ```\n")
+	// a definition term starting with a 3-backtick code span must not be padded
+	testSameHTML(t, testLegacyParser, "``` ``a`` ```\n: def\n")
 	testRendering(t, testLegacyParser().Parse([]byte("- ```\n  x\n  ```\n")), "-   ```\n    x\n    ```\n\n")
 	testRendering(t, testLegacyParser().Parse([]byte("- - ```\n    x\n    ```\n")), "-   *   ```\n        x\n        ```\n\n")
+}
+
+func TestRenderManyAmpersandsLinear(t *testing.T) {
+	// Many '&' without ';' followed by a split text node must stay linear and
+	// still escape an entity split across the boundary.
+	source := strings.Repeat("&a ", 5000) + "\\&amp;\\*\n"
+	testSameHTML(t, testLegacyParser, source)
+	testSameHTML(t, parser.NewCommonMark, source)
 }
 
 func TestRenderShortcutReferenceBeforeParenthesis(t *testing.T) {

@@ -42,8 +42,9 @@ func (p *Parser) Inline(currBlock ast.Node, data []byte) {
 	prevAngles := p.angles
 	prevNextGt := p.nextGt
 	prevNextCommentEnd := p.nextCommentEnd
-	// closers can be an array that a nested call would reuse and overwrite
-	p.codeSpans.closers = nil
+	// Reset codeSpans completely so a nested call cannot reuse the caller's
+	// closers slice or hit a stale buf entry with a nil slice.
+	p.codeSpans = codeSpanCache{}
 	p.brackets = bracketTable{data: data}
 	p.citationBrackets = delimiterTable{data: data, open: '[', close: ']', escapePrevious: true}
 	p.parens = delimiterTable{data: data, open: '(', close: ')', honorEscapes: true}
