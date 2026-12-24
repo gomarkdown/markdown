@@ -129,13 +129,14 @@ func (c *runCache) endOf(data []byte, offset int, b byte) int {
 	return end
 }
 
-// newline preceded by two spaces becomes <br>
+// newline preceded by two spaces becomes <br>, except at the end of the text,
+// eg. of a tight list item, where there is no next line to break to
 func maybeLineBreak(p *Parser, data []byte, offset int) (int, ast.Node) {
 	origOffset := offset
 	offset = p.spaces.endOf(data, offset, ' ')
 
 	if textutil.ByteAt(data, offset, '\n') {
-		if offset-origOffset >= 2 {
+		if offset-origOffset >= 2 && offset+1 < len(data) {
 			return offset - origOffset + 1, &ast.Hardbreak{}
 		}
 		return offset - origOffset, nil
@@ -143,9 +144,10 @@ func maybeLineBreak(p *Parser, data []byte, offset int) (int, ast.Node) {
 	return 0, nil
 }
 
-// newline without two spaces works when HardLineBreak is enabled
+// newline without two spaces works when HardLineBreak is enabled, except at the
+// end of the text as in maybeLineBreak
 func lineBreak(p *Parser, data []byte, offset int) (int, ast.Node) {
-	if p.extensions&HardLineBreak != 0 {
+	if p.extensions&HardLineBreak != 0 && offset+1 < len(data) {
 		return 1, &ast.Hardbreak{}
 	}
 	return 0, nil
