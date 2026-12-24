@@ -197,6 +197,19 @@ func TestGHSA_54j2_vhqv_pjwc_CodeSpanInfoString(t *testing.T) {
 	}
 }
 
+// Inline caches are kept for the buffer of each Inline call. A nested call,
+// such as for the content of each emphasis, replaced them, and the caller
+// then scanned to the end of its buffer again for the next '<'.
+func TestInlineCachesSurviveNestedInline(t *testing.T) {
+	const n = 192 * 1024
+	for _, input := range []string{
+		strings.Repeat("_=<", n),
+		strings.Repeat("<*-", n),
+	} {
+		parseWithShortTimeout(t, input)
+	}
+}
+
 // helperFindEmphChar skips autolinks. Looking for one must not scan to the
 // end of the buffer for every '<' that nothing closes.
 func TestEmphasisUnclosedAutolinks(t *testing.T) {
