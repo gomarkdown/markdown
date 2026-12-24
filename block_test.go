@@ -317,6 +317,35 @@ func TestIndentedFencedCodeIndentation(t *testing.T) {
 	}, TestParams{extensions: parser.CommonExtensions})
 }
 
+// A tab after the '>' of a quote counts its columns from the start of the
+// line, and one of them can be the space after the '>'.
+func TestQuoteTabIndentation(t *testing.T) {
+	doTestsParam(t, []string{
+		">\tfoo\n",
+		"<blockquote>\n<p>foo</p>\n</blockquote>\n",
+
+		">\t\tfoo\n",
+		"<blockquote>\n<pre><code>  foo\n</code></pre>\n</blockquote>\n",
+
+		"> \tfoo\n",
+		"<blockquote>\n<p>foo</p>\n</blockquote>\n",
+
+		// the content starts at a tab stop, so the tab stays
+		"  > \t\tfoo\n",
+		"<blockquote>\n<pre><code>\tfoo\n</code></pre>\n</blockquote>\n",
+
+		">\t```\n>\tx\n>\t  y\n>\t```\n",
+		"<blockquote>\n<pre><code>x\n  y\n</code></pre>\n</blockquote>\n",
+
+		// code keeps its tabs
+		">\t```\n>\t\ty\n> ```\n",
+		"<blockquote>\n<pre><code>\ty\n</code></pre>\n</blockquote>\n",
+
+		"> ```\n> \ty\n> \t```\n",
+		"<blockquote>\n<pre><code>\ty\n</code></pre>\n</blockquote>\n",
+	}, TestParams{extensions: parser.CommonExtensions})
+}
+
 // The code loses the indentation of the fence and keeps its own.
 func TestFencedCodeInListItemIndentation(t *testing.T) {
 	doTestsParam(t, []string{
