@@ -350,13 +350,24 @@ func TestRenderLinkDestinations(t *testing.T) {
 			}
 		})
 	}
+	// an entity is decoded, and a literal one is escaped when written again
 	for _, source := range []string{
 		`[l](/a&amp;amp;b)`,
 		`![i](/a&amp;amp;b)`,
 		"[l][r]\n\n[r]: /a&amp;amp;b\n",
+		`[l](/a\&amp;b)`,
+		`![i](/a\&amp;b)`,
+		"[l][r]\n\n[r]: /a\\&amp;b\n",
+		"x https://a.org/a\\&amp;b\n",
 	} {
-		testSameHTMLLinkModes(t, parser.NewCommonMark, source)
+		for name, newParser := range testParsers {
+			t.Run(name+" "+source, func(t *testing.T) {
+				testSameHTMLLinkModes(t, newParser, source)
+			})
+		}
 	}
+	// an '&' that starts no entity stays as it is
+	testRendering(t, testLegacyParser().Parse([]byte("[l](/?a=1&b=2)\n")), "[l](/?a=1&b=2)\n\n")
 }
 
 // A CommonMark destination with spaces doesn't come from the parser, which

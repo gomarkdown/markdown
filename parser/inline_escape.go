@@ -61,10 +61,10 @@ func unescapeBytes(src []byte) []byte {
 	return out.Bytes()
 }
 
-// unescapeAutolink is unescapeBytes that also turns an entity into the
-// character it names: "?a=1&amp;b=2" links to and shows "?a=1&b=2". An escaped
-// '&' and a name the HTML5 table doesn't know stay as they are.
-func unescapeAutolink(src []byte) []byte {
+// unescapeURL is unescapeBytes that also turns an entity into the character it
+// names, for a link destination or an autolink: "?a=1&amp;b=2" is "?a=1&b=2".
+// An escaped '&' and a name the HTML5 table doesn't know stay as they are.
+func unescapeURL(src []byte) []byte {
 	var out bytes.Buffer
 	for i := 0; i < len(src); i++ {
 		switch c := src[i]; {

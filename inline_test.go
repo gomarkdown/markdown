@@ -1014,6 +1014,24 @@ func TestAutoLinkEntity(t *testing.T) {
 	}
 }
 
+// The parser decodes an entity in a link destination, and an escaped '&' starts
+// none, as in CommonMark.
+func TestLinkDestinationEntity(t *testing.T) {
+	doLinkTestsInline(t, []string{
+		"[t](/a&amp;b) [t](/a\\&amp;b) [t](/?a=1&b=2)\n",
+		"<p><a href=\"/a&amp;b\">t</a> <a href=\"/a&amp;amp;b\">t</a> <a href=\"/?a=1&amp;b=2\">t</a></p>\n",
+
+		"![i](/a\\&amp;b)\n",
+		"<p><img src=\"/a&amp;amp;b\" alt=\"i\" /></p>\n",
+
+		"[t]\n\n[t]: /a\\&amp;b\n",
+		"<p><a href=\"/a&amp;amp;b\">t</a></p>\n",
+
+		"https://example.com/a\\&amp;b\n",
+		"<p><a href=\"https://example.com/a&amp;amp;b\">https://example.com/a&amp;amp;b</a></p>\n",
+	})
+}
+
 var footnoteTests = []string{
 	"testing footnotes.[^a]\n\n[^a]: This is the note\n",
 	`<p>testing footnotes.<sup class="footnote-ref" id="fnref:a"><a href="#fn:a">1</a></sup></p>

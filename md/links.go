@@ -50,8 +50,8 @@ func hasBalancedParens(text []byte) bool {
 }
 
 // linkTarget returns the destination and title of a link as written after the
-// label. Both parsers unescape destinations. CommonMark also decodes entities
-// and needs <> around a destination that is empty or has spaces or control
+// label. Both parsers unescape destinations and decode entities. CommonMark
+// needs <> around a destination that is empty or has spaces or control
 // characters. escapePipe backslash-escapes | in the destination and in a
 // CommonMark title so a table cell is not split.
 func linkTarget(dest, title []byte, node ast.Node, escapePipe bool) string {
@@ -65,7 +65,9 @@ func linkTarget(dest, title []byte, node ast.Node, escapePipe bool) string {
 	} else {
 		parens := !hasBalancedParens(dest)
 		target = string(backslashEscape(dest, func(i int, c byte) bool {
-			return c == '\\' || (c == '&' && commonMark) || c == '<' || c == '>' ||
+			// the legacy parser decodes an entity, so a literal one must be
+			// escaped, but ?a=1&b=2 can stay as it is
+			return c == '\\' || (c == '&' && (commonMark || startsWithEntity(dest[i:]))) || c == '<' || c == '>' ||
 				((c == '(' || c == ')') && parens)
 		}))
 	}

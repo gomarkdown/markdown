@@ -77,13 +77,10 @@ func appendLinkAttrs(attrs []string, flags Flags, link []byte) []string {
 
 // outputDest returns a link or image destination as it will be written to the
 // output, before HTML escaping. Safety checks must look at this value so they
-// judge the same URL the browser gets. The CommonMark parser has already
-// decoded character references.
+// judge the same URL the browser gets. Both parsers have already decoded
+// character references, so an entity left in it was escaped and is literal.
 func (r *Renderer) outputDest(dest []byte) []byte {
-	if r.commonMark {
-		return dest
-	}
-	return unescapeEntities(dest)
+	return dest
 }
 
 func (r *Renderer) isSafeURL(dest []byte) bool {

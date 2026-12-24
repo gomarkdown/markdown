@@ -81,7 +81,7 @@ func leftAngle(p *Parser, data []byte, offset int) (int, ast.Node) {
 		return end, htmlTag
 	}
 
-	link := unescapeAutolink(data[1 : end-1])
+	link := unescapeURL(data[1 : end-1])
 	if len(link) == 0 {
 		return end, nil
 	}
@@ -214,7 +214,7 @@ func autoLink(p *Parser, data []byte, offset int) (int, ast.Node) {
 
 	linkEnd = trimLinkEnd(data, linkEnd)
 
-	link := unescapeAutolink(data[:linkEnd])
+	link := unescapeURL(data[:linkEnd])
 	if len(link) > 0 {
 		node := &ast.Link{
 			Destination: link,

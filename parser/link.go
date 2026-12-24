@@ -244,7 +244,7 @@ func link(p *Parser, data []byte, offset int) (int, ast.Node) {
 
 	var uLink []byte
 	if (t == linkNormal || t == linkImg) && len(link) > 0 {
-		uLink = unescapeBytes(link)
+		uLink = unescapeURL(link)
 	}
 
 	var inlineAttr *ast.Attribute
