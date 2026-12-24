@@ -61,6 +61,35 @@ func unescapeBytes(src []byte) []byte {
 	return out.Bytes()
 }
 
+// unescapeAutolink is unescapeBytes that also turns an entity into the
+// character it names: "?a=1&amp;b=2" links to and shows "?a=1&b=2". An escaped
+// '&' and a name the HTML5 table doesn't know stay as they are.
+func unescapeAutolink(src []byte) []byte {
+	var out bytes.Buffer
+	for i := 0; i < len(src); i++ {
+		switch c := src[i]; {
+		case c == '\\' && i+1 < len(src):
+			i++
+			out.WriteByte(src[i])
+			continue
+		case c == '&':
+			if end := findEntityEnd(src, i); end > i {
+				ent := string(src[i:end])
+				// UnescapeString may decode only a prefix of an unknown name
+				// (&notit; becomes "¬it;"); &semi; is the only name that
+				// decodes to a string ending in ';'.
+				if s := html.UnescapeString(ent); s != ent && (!strings.HasSuffix(s, ";") || s == ";") {
+					out.WriteString(s)
+					i = end - 1
+					continue
+				}
+			}
+		}
+		out.WriteByte(src[i])
+	}
+	return out.Bytes()
+}
+
 // '&' escaped when it doesn't belong to an entity
 // valid entities are assumed to be anything matching &#?[A-Za-z0-9]+;
 func entity(p *Parser, data []byte, offset int) (int, ast.Node) {

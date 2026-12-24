@@ -985,6 +985,27 @@ func TestAutoLink(t *testing.T) {
 	doLinkTestsInline(t, tests)
 }
 
+// An entity in a URL is the character it names, also in the link text, which
+// Smartypants used to show as "&amp;amp;".
+func TestAutoLinkEntity(t *testing.T) {
+	tests := []string{
+		"https://example.com/?a=1&amp;b=2&copy;\n",
+		"<p><a href=\"https://example.com/?a=1&amp;b=2©\">https://example.com/?a=1&amp;b=2©</a></p>\n",
+
+		"https://example.com/&amp;.\n",
+		"<p><a href=\"https://example.com/&amp;\">https://example.com/&amp;</a>.</p>\n",
+
+		"<https://example.com/?a=1&#38;b=2>\n",
+		"<p><a href=\"https://example.com/?a=1&amp;b=2\">https://example.com/?a=1&amp;b=2</a></p>\n",
+
+		// not an entity
+		"https://example.com/a&b; https://example.com/&notit;\n",
+		"<p><a href=\"https://example.com/a&amp;b;\">https://example.com/a&amp;b;</a> <a href=\"https://example.com/&amp;notit;\">https://example.com/&amp;notit;</a></p>\n",
+	}
+	doLinkTestsInline(t, tests)
+	doTestsInlineParam(t, tests, TestParams{Flags: html.Smartypants})
+}
+
 var footnoteTests = []string{
 	"testing footnotes.[^a]\n\n[^a]: This is the note\n",
 	`<p>testing footnotes.<sup class="footnote-ref" id="fnref:a"><a href="#fn:a">1</a></sup></p>
