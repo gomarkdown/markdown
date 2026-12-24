@@ -218,7 +218,7 @@ func (p *Parser) listItem(data []byte, flags *ast.ListType) int {
 	}
 	nested := len(rest) < len(first)
 	if trackFences {
-		if _, marker := isFenceLine(rest, nil, ""); marker != "" && (!nested || !isDefinitionList) {
+		if _, marker := isFenceLine(rest, nil, ""); marker != "" {
 			fenceMarker, fenceIndent = marker, lineCol
 			parseBlocks = marker[0] == '~' || nested
 		}
@@ -319,7 +319,7 @@ gatherlines:
 			// A nested item can start with a fence. Its lines must then lose
 			// only the columns that its first line loses, as the nested item
 			// needs them at its content column.
-			if !isDefinitionList && !definitionItem && p.extensions&FencedCode != 0 {
+			if trackFences && !definitionItem {
 				prefix := itemPrefix(chunk)
 				if _, marker := isFenceLine(chunk[prefix:], nil, ""); marker != "" {
 					fenceMarker, fenceIndent = marker, chunkIndent

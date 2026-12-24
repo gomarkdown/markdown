@@ -493,6 +493,32 @@ func TestListItemFirstLineBlocks(t *testing.T) {
 	}, TestParams{extensions: parser.CommonExtensions})
 }
 
+// A nested item in a definition can start with a fence, as in a list item, on
+// the first line of the definition or on a later one.
+func TestDefinitionNestedFence(t *testing.T) {
+	const code = "<pre><code class=\"language-go\">x\n</code></pre>"
+	doTestsParam(t, []string{
+		"T\n: - ```go\n    x\n    ```\n",
+		"<dl>\n<dt>T</dt>\n<dd>\n\n<ul>\n<li>\n" + code + "\n</li>\n</ul></dd>\n</dl>\n",
+
+		"T\n: - ~~~go\n    x\n    ~~~\n",
+		"<dl>\n<dt>T</dt>\n<dd>\n\n<ul>\n<li>\n" + code + "</li>\n</ul></dd>\n</dl>\n",
+
+		"T\n: 1. ```go\n     x\n     ```\n",
+		"<dl>\n<dt>T</dt>\n<dd>\n\n<ol>\n<li>\n" + code + "\n</li>\n</ol></dd>\n</dl>\n",
+
+		"T\n: - ```go\n    x\n    ```\n: next\n",
+		"<dl>\n<dt>T</dt>\n<dd>\n\n<ul>\n<li>\n" + code + "\n</li>\n</ul></dd>\n<dd>next</dd>\n</dl>\n",
+
+		"T\n: d\n  - ```go\n    x\n    ```\n",
+		"<dl>\n<dt>T</dt>\n<dd>d\n\n<ul>\n<li>\n" + code + "\n</li>\n</ul></dd>\n</dl>\n",
+
+		// not nested
+		"T\n: ```go\n  x\n  ```\n",
+		"<dl>\n<dt>T</dt>\n<dd>\n" + code + "\n</dd>\n</dl>\n",
+	}, TestParams{extensions: parser.CommonExtensions})
+}
+
 func TestListWithFencedCodeBlockAndHeader(t *testing.T) {
 	doTestsBlock(t, "ListWithFencedCodeBlockAndHeader.tests", parser.FencedCode)
 }
