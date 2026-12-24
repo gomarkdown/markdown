@@ -91,6 +91,13 @@ func TestIsFenceLine(t *testing.T) {
 			data: []byte("``` {`} ```\n"),
 		},
 		{
+			data:            []byte("``` a`b\n"),
+			syntaxRequested: true,
+			wantEnd:         8,
+			wantMarker:      "```",
+			wantSyntax:      "a`b",
+		},
+		{
 			data:            []byte("~~~ `go`\n"),
 			syntaxRequested: true,
 			wantEnd:         9,

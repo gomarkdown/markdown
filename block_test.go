@@ -252,6 +252,10 @@ func TestCodeSpanAtLineStartIsNotFence(t *testing.T) {
 
 		"> ```foo``` bar\n>\n> ```\n> x\n> ```\n",
 		"<blockquote>\n<p><code>foo</code> bar</p>\n\n<pre><code>x\n</code></pre>\n</blockquote>\n",
+
+		// a backtick that closes no code span is part of the info string
+		"``` a`b\nx\n```\n",
+		"<pre><code class=\"language-a`b\">x\n</code></pre>\n",
 	}, TestParams{extensions: parser.CommonExtensions})
 }
 
