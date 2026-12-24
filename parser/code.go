@@ -30,6 +30,11 @@ func isFenceLine(data []byte, syntax *string, oldmarker string) (end int, marker
 
 	// if we just read the beginning marker, read the syntax
 	if oldmarker == "" {
+		// with a backtick after it, the marker opens a code span
+		if c == '`' && textutil.ByteAt(data, skipUntilAny(data, i, "`\n"), '`') {
+			return 0, ""
+		}
+
 		i = textutil.SkipChar(data, i, ' ')
 		if i >= len(data) {
 			return i, marker
