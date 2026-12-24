@@ -267,11 +267,8 @@ func (p *Parser) tableDelimiter(data []byte, i, colCount int) (size int, columns
 	}
 	columns = make([]ast.CellAlignFlags, colCount)
 
-	// In CommonMark mode the pipe can be indented up to 3 spaces.
-	pipe := i
-	if p.Opts.Flags&CommonMark != 0 {
-		pipe = textutil.SkipCharN(data, i, ' ', 3)
-	}
+	// The pipe can be indented up to 3 spaces.
+	pipe := textutil.SkipCharN(data, i, ' ', 3)
 	if textutil.ByteAt(data, pipe, '|') && !isEscape(data, pipe) {
 		i = pipe + 1
 	}
@@ -336,6 +333,22 @@ func (p *Parser) tableDelimiter(data []byte, i, colCount int) (size int, columns
 
 	size = textutil.SkipCharN(data, i, '\n', 1)
 	return
+}
+
+// tableIndent returns the length of the up to 3 spaces before a table. With 4
+// the line is code.
+func tableIndent(data []byte) int {
+	return textutil.SkipCharN(data, 0, ' ', 3)
+}
+
+// indentedTable parses a table whose header may be indented, as a table
+// without its indentation.
+func (p *Parser) indentedTable(data []byte) int {
+	indent := tableIndent(data)
+	if n := p.table(data[indent:]); n > 0 {
+		return indent + n
+	}
+	return 0
 }
 
 func (p *Parser) table(data []byte) int {

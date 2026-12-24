@@ -34,7 +34,7 @@ func standardBlockRules() [17]blockRule {
 		{prefix: quotePrefix, parse: (*Parser).quote},
 		{extension: Mmark, prefix: asidePrefix, parse: (*Parser).aside},
 		{extension: Mmark, render: (*Parser).figureBlock},
-		{extension: Tables, parse: (*Parser).table},
+		{extension: Tables, parse: (*Parser).indentedTable},
 		{prefix: uliPrefix, parse: parseUnorderedList},
 		{parse: parseOrderedList},
 		{extension: DefinitionLists, prefix: dliPrefix, parse: parseDefinitionList},

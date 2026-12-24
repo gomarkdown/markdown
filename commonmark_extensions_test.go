@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/gomarkdown/markdown/ast"
+	"github.com/gomarkdown/markdown/html"
 	"github.com/gomarkdown/markdown/md"
 	"github.com/gomarkdown/markdown/parser"
 )
@@ -136,6 +137,31 @@ func TestTableIndentedRow(t *testing.T) {
 	}
 
 	check("a | b\n--|--\n  | y\n", head+"<tbody>\n<tr>\n<td></td>\n<td>y</td>\n</tr>\n</tbody>\n</table>\n")
+}
+
+// As in the CommonMark mode, the header and the delimiter row can be indented
+// up to 3 spaces.
+func TestTableIndentedHeader(t *testing.T) {
+	const want = "<table>\n<thead>\n<tr>\n<th>a</th>\n<th>b</th>\n</tr>\n</thead>\n\n" +
+		"<tbody>\n<tr>\n<td>x</td>\n<td>y</td>\n</tr>\n</tbody>\n</table>\n"
+	tests := []struct{ input, want string }{
+		{"  |a|b|\n  |---|---|\n  |x|y|\n", want},
+		{"|a|b|\n |---|---|\n|x|y|\n", want},
+		{"|a|b|\n   |---|---|\n|x|y|\n", want},
+		{"   |a|b|\n|---|---|\n|x|y|\n", want},
+		{"  a|b\n  ---|---\n  x|y\n", want},
+		// also when it interrupts a paragraph
+		{"text\n  |a|b|\n  |---|---|\n  |x|y|\n", "<p>text</p>\n\n" + want},
+		// 4 spaces are too many
+		{"|a|b|\n    |---|---|\n|x|y|\n", "<p>|a|b|\n    |---|---|\n|x|y|</p>\n"},
+		{"    |a|b|\n    |---|---|\n", "<pre><code>|a|b|\n|---|---|\n</code></pre>\n"},
+	}
+	for _, test := range tests {
+		legacy := parser.NewWithExtensions(parser.Tables)
+		if got := string(ToHTML([]byte(test.input), legacy, html.NewRenderer(html.RendererOptions{}))); got != test.want {
+			t.Errorf("%q\nwant:\n%s\ngot:\n%s", test.input, test.want, got)
+		}
+	}
 }
 
 func TestCommonMarkTableIndentedHeader(t *testing.T) {

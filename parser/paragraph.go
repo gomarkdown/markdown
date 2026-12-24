@@ -43,7 +43,7 @@ func (p *Parser) interruptsParagraph(data []byte) bool {
 		return true
 	}
 	if p.extensions&Tables != 0 {
-		size, _, _ := p.tableHeader(data, false)
+		size, _, _ := p.tableHeader(data[tableIndent(data):], false)
 		return size > 0
 	}
 	return false
