@@ -148,8 +148,26 @@ func TestAttributeQuotedClosingBrace(t *testing.T) {
 			name:       "escaped quote before closing brace in quoted value",
 			data:       `{k="a\"}" .c} rest`,
 			requireEOL: false,
-			wantAttrs:  map[string][]byte{"k": []byte(`a\"}`)},
+			wantAttrs:  map[string][]byte{"k": []byte(`a"}`)},
 			wantLen:    13,
+		},
+		{
+			name:       "escaped quotes, backslash and braces",
+			data:       `{title="say \"hi\"" dir="C:\\" set="\{1\}"}`,
+			requireEOL: true,
+			wantAttrs: map[string][]byte{
+				"title": []byte(`say "hi"`),
+				"dir":   []byte(`C:\`),
+				"set":   []byte(`{1}`),
+			},
+			wantLen: 43,
+		},
+		{
+			name:       "backslash that escapes nothing",
+			data:       `{re="\d+" dir="C:\ "}`,
+			requireEOL: true,
+			wantAttrs:  map[string][]byte{"re": []byte(`\d+`), "dir": []byte(`C:\ `)},
+			wantLen:    21,
 		},
 	}
 

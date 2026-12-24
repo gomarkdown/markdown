@@ -296,6 +296,9 @@ func wordAround(node ast.Node, before bool) bool {
 	return unicode.IsLetter(c) || unicode.IsDigit(c)
 }
 
+// attrValueEscaper escapes what would end a quoted attribute value.
+var attrValueEscaper = strings.NewReplacer(`\`, `\\`, `"`, `\"`)
+
 // markdownAttribute writes an attribute list the parser accepts: {#id .class key="value"}.
 // skipID is a heading id already written as {#id} on the heading line.
 func markdownAttribute(attr *ast.Attribute, skipID string) string {
@@ -324,7 +327,7 @@ func markdownAttribute(attr *ast.Attribute, skipID string) string {
 		}
 		sort.Strings(keys)
 		for _, key := range keys {
-			write(key + `="` + string(attr.Attrs[key]) + `"`)
+			write(key + `="` + attrValueEscaper.Replace(string(attr.Attrs[key])) + `"`)
 		}
 	}
 	if empty {
