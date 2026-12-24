@@ -16,7 +16,7 @@ func (r *Renderer) RenderHeader(w io.Writer, doc ast.Node) {
 	// the previous document's heading nodes alive.
 	r.headingIDs = make(map[string]int)
 	r.headingAnchors = nil
-	r.footnoteRefIDs = make(map[string]struct{})
+	r.footnoteRefIDs = make(map[string]int)
 	root, ok := doc.(*ast.Document)
 	r.commonMark = ok && root.CommonMark
 	r.writeDocumentHeader(w)

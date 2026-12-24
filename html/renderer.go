@@ -32,16 +32,22 @@ func footnoteRef(urlFrag, refFrag string, noteID int) string {
 func (r *Renderer) footnoteRef(node *ast.Link) string {
 	urlFrag := r.Opts.FootnoteAnchorPrefix + string(Slugify(node.Destination))
 	if r.footnoteRefIDs == nil {
-		r.footnoteRefIDs = make(map[string]struct{})
+		r.footnoteRefIDs = make(map[string]int)
 	}
 	refFrag := urlFrag
-	for n := 2; ; n++ {
-		if _, taken := r.footnoteRefIDs[refFrag]; !taken {
-			break
+	if n, taken := r.footnoteRefIDs[urlFrag]; taken {
+		// start at the suffix after the last one this id got
+		n = max(n, 2)
+		for {
+			refFrag = urlFrag + "-" + strconv.Itoa(n)
+			n++
+			if _, taken := r.footnoteRefIDs[refFrag]; !taken {
+				break
+			}
 		}
-		refFrag = urlFrag + "-" + strconv.Itoa(n)
+		r.footnoteRefIDs[urlFrag] = n
 	}
-	r.footnoteRefIDs[refFrag] = struct{}{}
+	r.footnoteRefIDs[refFrag] = 0
 	return footnoteRef(urlFrag, refFrag, node.NoteID)
 }
 

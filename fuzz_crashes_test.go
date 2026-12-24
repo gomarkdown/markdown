@@ -238,6 +238,27 @@ func TestEmphasisInsideLinkTexts(t *testing.T) {
 	}
 }
 
+// A repeated footnote fragment or reference id gets the next free suffix.
+// Trying every suffix from -2 again for each one was quadratic.
+func TestRepeatedFootnotesAreLinear(t *testing.T) {
+	const n = 40 * 1024
+	for _, input := range []string{
+		strings.Repeat("^[a] ", n),
+		strings.Repeat("[^x] ", n) + "\n\n[^x]: X\n",
+	} {
+		done := make(chan struct{}, 1)
+		go func() {
+			ToHTML([]byte(input), parser.NewWithExtensions(parser.CommonExtensions|parser.Footnotes), nil)
+			done <- struct{}{}
+		}()
+		select {
+		case <-done:
+		case <-time.After(2 * time.Second):
+			t.Fatalf("timed out rendering %q...", input[:10])
+		}
+	}
+}
+
 // helperFindEmphChar skips autolinks. Looking for one must not scan to the
 // end of the buffer for every '<' that nothing closes.
 func TestEmphasisUnclosedAutolinks(t *testing.T) {

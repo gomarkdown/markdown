@@ -88,8 +88,9 @@ type Renderer struct {
 	// the same node must not add the prefix and suffix a second time.
 	headingAnchors map[*ast.Heading]headingAnchor
 	// footnoteRefIDs holds the fnref ids already written in this document,
-	// so a footnote referenced more than once does not repeat an id.
-	footnoteRefIDs map[string]struct{}
+	// so a footnote referenced more than once does not repeat an id. The
+	// value is the next suffix to try for the id.
+	footnoteRefIDs map[string]int
 }
 
 // headingAnchor is the output id of a heading and the HeadingID it was built from.
@@ -119,7 +120,7 @@ func NewRenderer(opts RendererOptions) *Renderer {
 		Opts:           opts,
 		closeTag:       closeTag,
 		headingIDs:     make(map[string]int),
-		footnoteRefIDs: make(map[string]struct{}),
+		footnoteRefIDs: make(map[string]int),
 		sr:             NewSmartypantsRenderer(opts.Flags),
 	}
 }
