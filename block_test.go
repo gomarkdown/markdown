@@ -452,6 +452,47 @@ func TestFencedCodeInListItemIndentation(t *testing.T) {
 	}, TestParams{extensions: parser.CommonExtensions})
 }
 
+// The first line of an item can start a heading, or a nested item with a fence,
+// as a later line can. Text that is not a heading stays text.
+func TestListItemFirstLineBlocks(t *testing.T) {
+	doTestsParam(t, []string{
+		"- # Title\n- next\n",
+		"<ul>\n<li>\n<h1>Title</h1></li>\n<li>next</li>\n</ul>\n",
+
+		"1. ## Setup\n2. next\n",
+		"<ol>\n<li>\n<h2>Setup</h2></li>\n<li>next</li>\n</ol>\n",
+
+		"- # Title\n  para\n- next\n",
+		"<ul>\n<li>\n<h1>Title</h1>\npara</li>\n<li>next</li>\n</ul>\n",
+
+		"- # a\n- # b\n",
+		"<ul>\n<li>\n<h1>a</h1></li>\n<li>\n<h1>b</h1></li>\n</ul>\n",
+
+		// a loose item has always parsed its first line as a block
+		"- # a\n\n- b\n",
+		"<ul>\n<li>\n<h1>a</h1></li>\n\n<li><p>b</p></li>\n</ul>\n",
+
+		"- - # Nested\n- next\n",
+		"<ul>\n<li>\n\n<ul>\n<li>\n<h1>Nested</h1></li>\n</ul></li>\n<li>next</li>\n</ul>\n",
+
+		// not headings: no space after the #, or a hashtag
+		"- #hashtag\n- next\n",
+		"<ul>\n<li>#hashtag</li>\n<li>next</li>\n</ul>\n",
+
+		"- #\n- next\n",
+		"<ul>\n<li>#</li>\n<li>next</li>\n</ul>\n",
+
+		"- - ```go\n    x\n    ```\n- next\n",
+		"<ul>\n<li>\n\n<ul>\n<li>\n<pre><code class=\"language-go\">x\n</code></pre>\n</li>\n</ul></li>\n<li>next</li>\n</ul>\n",
+
+		"- - ~~~go\n    x\n    ~~~\n- next\n",
+		"<ul>\n<li>\n\n<ul>\n<li>\n<pre><code class=\"language-go\">x\n</code></pre></li>\n</ul></li>\n<li>next</li>\n</ul>\n",
+
+		"1. - ```go\n     x\n     ```\n2. next\n",
+		"<ol>\n<li>\n\n<ul>\n<li>\n<pre><code class=\"language-go\">x\n</code></pre>\n</li>\n</ul></li>\n<li>next</li>\n</ol>\n",
+	}, TestParams{extensions: parser.CommonExtensions})
+}
+
 func TestListWithFencedCodeBlockAndHeader(t *testing.T) {
 	doTestsBlock(t, "ListWithFencedCodeBlockAndHeader.tests", parser.FencedCode)
 }
