@@ -182,6 +182,21 @@ func TestGHSA_h7w2_xgxh_p66q_UnmatchedEmphasisBrackets(t *testing.T) {
 	parseWithShortTimeout(t, input)
 }
 
+// GHSA-54j2-vhqv-pjwc: codeSpan read the info string of every code span of
+// three backticks, and for a "{" with no "}" that read to the end of the
+// line, which is quadratic for a long line of such spans.
+func TestGHSA_54j2_vhqv_pjwc_CodeSpanInfoString(t *testing.T) {
+	const n = 64 * 1024
+	for _, input := range []string{
+		strings.Repeat("``` { ", n),
+		strings.Repeat("``` a ", n),
+	} {
+		parseWithShortTimeout(t, input)
+		p := parser.NewWithExtensions(0)
+		parseWithParserShortTimeout(t, input, p)
+	}
+}
+
 // helperFindEmphChar skips autolinks. Looking for one must not scan to the
 // end of the buffer for every '<' that nothing closes.
 func TestEmphasisUnclosedAutolinks(t *testing.T) {
