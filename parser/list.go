@@ -352,12 +352,15 @@ gatherlines:
 		// (regardless of the indentation of the beginning of the item)
 		case containsBlankLine && indent < 4:
 			if *flags&ast.ListTypeDefinition != 0 && i < len(data)-1 {
-				// is the next item still a part of this list?
-				next := skipUntilChar(data, i, '\n')
+				// is the next item still a part of this list? It is if this
+				// line is a term: the next line, or the first one after
+				// empty lines, is a definition. The term is a single line,
+				// as at the start of a list.
+				next := i
 				for next < len(data)-1 && data[next] == '\n' {
 					next++
 				}
-				if data[i] != ':' && (next >= len(data)-1 || data[next] != ':') {
+				if next >= len(data)-1 || data[next] != ':' {
 					*flags |= ast.ListItemEndOfList
 				}
 			} else {

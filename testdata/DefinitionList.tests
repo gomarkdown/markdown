@@ -300,3 +300,22 @@ Text 2
 
 <p>Text 1
 Text 2</p>
++++
+Term 1
+:   Definition a
+
+Text 1
+Term 2
+:   Definition b
++++
+<dl>
+<dt>Term 1</dt>
+<dd>Definition a</dd>
+</dl>
+
+<p>Text 1</p>
+
+<dl>
+<dt>Term 2</dt>
+<dd>Definition b</dd>
+</dl>
