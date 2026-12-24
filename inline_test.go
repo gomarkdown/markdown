@@ -1552,6 +1552,25 @@ func TestSmartDoubleQuotes(t *testing.T) {
 	doTestsInlineParam(t, tests, TestParams{Flags: html.Smartypants})
 }
 
+// The renderer sees one text node at a time, so a quote at the edge of a node
+// has to be told apart from one at the edge of the text.
+func TestSmartQuotesAtTextNodeEdges(t *testing.T) {
+	var tests = []string{
+		"\"@scope/pkg\": patch\n",
+		"<p>&ldquo;@scope/pkg&rdquo;: patch</p>\n",
+		"'@scope/pkg': patch\n",
+		"<p>&lsquo;@scope/pkg&rsquo;: patch</p>\n",
+		"Click **\"...\"** or [\".js\"](u)\n",
+		"<p>Click <strong>&ldquo;&hellip;&rdquo;</strong> or <a href=\"u\">&ldquo;.js&rdquo;</a></p>\n",
+		"this License (\"*License*\"), [\"`a`\"] and ('**b**')\n",
+		"<p>this License (&ldquo;<em>License</em>&rdquo;), [&ldquo;<code>a</code>&rdquo;] and (&lsquo;<strong>b</strong>&rsquo;)</p>\n",
+		// These close, as they did.
+		"\"*a*\", \"**b**\". \"[c](u)\" and *d*'s\n",
+		"<p>&ldquo;<em>a</em>&rdquo;, &ldquo;<strong>b</strong>&rdquo;. &ldquo;<a href=\"u\">c</a>&rdquo; and <em>d</em>&rsquo;s</p>\n",
+	}
+	doTestsInlineParam(t, tests, TestParams{Flags: html.Smartypants})
+}
+
 func TestSmartDoubleQuotesNBSP(t *testing.T) {
 	var tests = []string{
 		"this should be normal \"quoted\" text.\n",
