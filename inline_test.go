@@ -1041,6 +1041,14 @@ func TestAutoLink(t *testing.T) {
 	doLinkTestsInline(t, tests)
 }
 
+// Links can't contain links, so an autolink in the text of one is only text.
+func TestAutoLinkInLinkText(t *testing.T) {
+	doLinkTestsInline(t, []string{
+		"[<http://a.com/1>][v] [see <me@a.com>](/u)\n\n[v]: http://a.com/1/\n",
+		"<p><a href=\"http://a.com/1/\">http://a.com/1</a> <a href=\"/u\">see me@a.com</a></p>\n",
+	})
+}
+
 // An entity in a URL is the character it names, also in the link text, which
 // Smartypants used to show as "&amp;amp;".
 func TestAutoLinkEntity(t *testing.T) {

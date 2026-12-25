@@ -85,6 +85,10 @@ func leftAngle(p *Parser, data []byte, offset int) (int, ast.Node) {
 	if len(link) == 0 {
 		return end, nil
 	}
+	// links cannot contain other links
+	if p.InsideLink {
+		return end, newTextNode(stripMailto(link))
+	}
 	node := &ast.Link{
 		Destination: link,
 	}
