@@ -247,8 +247,9 @@ func (r *Renderer) linkExit(w io.Writer, link *ast.Link) {
 
 // Link writes ast.Link node
 func (r *Renderer) Link(w io.Writer, link *ast.Link, entering bool) {
-	// mark it but don't link it if it is not a safe link: no smartypants
-	if needSkipLink(r, link.Destination) {
+	// mark it but don't link it if it is not a safe link: no smartypants.
+	// The destination of a footnote reference is the footnote's name, not a URL.
+	if link.NoteID == 0 && needSkipLink(r, link.Destination) {
 		r.OutOneOf(w, entering, "<tt>", "</tt>")
 		return
 	}
