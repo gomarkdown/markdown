@@ -116,6 +116,7 @@ func TestRenderLeadingColonInParagraph(t *testing.T) {
 		"- item\n\n  \\: def\n",
 		"\\: def\n: real\n",
 		"\\: def\n\nnext\n",
+		"\\:  \ny\n",
 	} {
 		t.Run(source, func(t *testing.T) {
 			testSameHTML(t, testLegacyParser, source)
@@ -126,9 +127,29 @@ func TestRenderLeadingColonInParagraph(t *testing.T) {
 	if got := testSameHTML(t, testLegacyParser, "\\:def\n"); got != ":def\n\n" {
 		t.Errorf("rendered %q as %q, want %q", "\\:def\n", got, ":def\n\n")
 	}
+	// A colon at the end of the line stays unescaped.
+	if got := testSameHTML(t, testLegacyParser, "\\:\n"); got != ":\n\n" {
+		t.Errorf("rendered %q as %q, want %q", "\\:\n", got, ":\n\n")
+	}
 	// CommonMark has no DefinitionLists extension, so it is left as text.
 	if got := testSameHTML(t, parser.NewCommonMark, "\\: def\n"); got != ": def\n\n" {
 		t.Errorf("CommonMark rendered %q as %q, want %q", "\\: def\n", got, ": def\n\n")
+	}
+	// CommonMark also leaves a colon at the end of the line unescaped.
+	if got := testSameHTML(t, parser.NewCommonMark, "\\:\n"); got != ":\n\n" {
+		t.Errorf("CommonMark rendered %q as %q, want %q", "\\:\n", got, ":\n\n")
+	}
+	// A Softbreak node is written as a newline, not a space, so a colon
+	// directly before it does not need escaping.
+	para := &ast.Paragraph{}
+	ast.AppendChild(para, &ast.Text{Leaf: ast.Leaf{Literal: []byte(":")}})
+	ast.AppendChild(para, &ast.Softbreak{})
+	ast.AppendChild(para, &ast.Text{Leaf: ast.Leaf{Literal: []byte("y")}})
+	testRendering(t, para, ":\ny\n\n")
+	// The legacy parser keeps the soft break in the next Text node, and md
+	// joins that newline to a space, so the colon needs the escape there.
+	if got := string(markdown.Render(testLegacyParser().Parse([]byte("\\:\ny\n")), NewRenderer())); got != "\\: y\n\n" {
+		t.Errorf("legacy rendered %q as %q, want %q", "\\:\ny\n", got, "\\: y\n\n")
 	}
 }
 

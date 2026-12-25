@@ -720,7 +720,9 @@ func blockMarkerIndex(text []byte, commonMark bool, next byte) int {
 			if first+1 < len(text) {
 				after = text[first+1]
 			}
-			if after == ' ' || after == '\t' {
+			// cleanWithoutTrim joins a newline in a legacy Text node to a
+			// space, so treat \n and \r like whitespace as well.
+			if after == ' ' || after == '\t' || after == '\n' || after == '\r' {
 				return first
 			}
 		}
@@ -793,8 +795,14 @@ func escapeText(clean []byte, text *ast.Text) []byte {
 	marker := -1
 	if isAtLineStart(text) {
 		var next byte
-		if sibling, ok := nextNonEmptyNode(text).(*ast.Text); ok && len(sibling.Literal) > 0 {
-			next = sibling.Literal[0]
+		switch sibling := nextNonEmptyNode(text).(type) {
+		case *ast.Text:
+			if len(sibling.Literal) > 0 {
+				next = sibling.Literal[0]
+			}
+		case *ast.Hardbreak:
+			// md writes a legacy hard break as "  \n" after the text.
+			next = ' '
 		}
 		marker = blockMarkerIndex(clean, isCommonMarkDoc(text), next)
 	}
