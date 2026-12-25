@@ -91,7 +91,10 @@ func (p *Parser) readCodeInclude(from, file string, address []byte) []byte {
 	} else {
 		buf.WriteByte('\n')
 	}
-	buf.Write(endLine(data))
+	buf.Write(data)
+	if len(data) > 0 && data[len(data)-1] != '\n' {
+		buf.WriteByte('\n')
+	}
 	buf.WriteString(fence + "\n")
 	return buf.Bytes()
 }
