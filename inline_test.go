@@ -270,6 +270,18 @@ func TestEmphasisMix(t *testing.T) {
 		"***bold** and italics*\n",
 		"<p><em><strong>bold</strong> and italics</em></p>\n",
 
+		"***italics* and bold**\n",
+		"<p><strong><em>italics</em> and bold</strong></p>\n",
+
+		"___italics_ and bold__\n",
+		"<p><strong><em>italics</em> and bold</strong></p>\n",
+
+		"***italics* and *italics***\n",
+		"<p><strong><em>italics</em> and <em>italics</em></strong></p>\n",
+
+		"***italics* and not bold\n",
+		"<p>**<em>italics</em> and not bold</p>\n",
+
 		"*start **bold** and italics*\n",
 		"<p><em>start <strong>bold</strong> and italics</em></p>\n",
 
