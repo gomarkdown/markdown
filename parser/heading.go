@@ -136,10 +136,10 @@ func applyTrailingHeadingAttribute(block *ast.Heading, attr *ast.Attribute) {
 // markers, and spaces and tabs).
 func (p *Parser) parseHeadingContent(data []byte, i, end int) (id string, attr *ast.Attribute, contentEnd int) {
 	end = backHSpace(data, i, end)
-	if attr, textEnd := p.trailingHeadingAttribute(data, i, end, true); attr != nil {
-		return "", attr, textEnd
-	}
-	if p.extensions&HeadingIDs != 0 {
+	if a, textEnd := p.trailingHeadingAttribute(data, i, end, true); a != nil {
+		attr = a
+		end = textEnd
+	} else if p.extensions&HeadingIDs != 0 {
 		j, k := findBraceID(data, i, end)
 		// Extract the heading id only when the {#id} ends the heading,
 		// allowing trailing spaces and closing '#' markers after it.
@@ -164,7 +164,7 @@ func (p *Parser) parseHeadingContent(data []byte, i, end int) (id string, attr *
 	if p.extensions&SpaceHeadings != 0 && end > i && !IsSpace(data[end-1]) {
 		end = textEnd
 	}
-	return id, nil, backHSpace(data, i, end)
+	return id, attr, backHSpace(data, i, end)
 }
 
 // backHSpace returns end moved back over the spaces and tabs before it, but

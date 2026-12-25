@@ -45,12 +45,19 @@ func TestHeadingTrailingAttributes(t *testing.T) {
 	tests := []string{
 		"## foo {#myid .bar}\n", "<h2 id=\"myid\" class=\"bar\">foo</h2>\n",
 		"## foo {#myid .bar} ##\n", "<h2 id=\"myid\" class=\"bar\">foo</h2>\n",
+		"## foo ## {#myid .bar}\n", "<h2 id=\"myid\" class=\"bar\">foo</h2>\n",
+		"## foo ## {#myid}\n", "<h2 id=\"myid\">foo</h2>\n",
 		"## foo {.bar}\n", "<h2 class=\"bar\">foo</h2>\n",
 		"## foo {key=\"v\" .bar}\n", "<h2 class=\"bar\" key=\"v\">foo</h2>\n",
 		"foo {#myid .bar}\n---\n", "<h2 id=\"myid\" class=\"bar\">foo</h2>\n",
 		"## foo {#myid .bar} trailing\n", "<h2>foo {#myid .bar} trailing</h2>\n",
+		"{#first .a}\n## foo {#second .b}\n", "<h2 id=\"first\" class=\"a b\">foo</h2>\n",
 	}
 	doTestsParam(t, tests, TestParams{extensions: parser.HeadingIDs | parser.Attributes})
+	doTestsParam(t, []string{
+		"## C# {#csharp .lang}\n", "<h2 id=\"csharp\" class=\"lang\">C#</h2>\n",
+		"## foo ## {#myid .bar}\n", "<h2 id=\"myid\" class=\"bar\">foo</h2>\n",
+	}, TestParams{extensions: parser.SpaceHeadings | parser.HeadingIDs | parser.Attributes})
 }
 
 func TestPrefixHeaderIdExtension(t *testing.T) {
