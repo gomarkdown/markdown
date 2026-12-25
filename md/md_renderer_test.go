@@ -1311,7 +1311,7 @@ func TestRenderAttributesRoundTrip(t *testing.T) {
 
 func TestRenderMmarkNodes(t *testing.T) {
 	mmark := func() *parser.Parser {
-		return parser.NewWithExtensions(parser.CommonExtensions | parser.Mmark)
+		return parser.NewWithExtensions(parser.CommonExtensions | parser.Mmark | parser.Attributes)
 	}
 	for _, source := range []string{
 		"A> aside\nA>\nA> more\n",
@@ -1320,6 +1320,12 @@ func TestRenderMmarkNodes(t *testing.T) {
 		"> q\n\nQuote: cap\n\nafter\n",
 		"| a | b |\n|---|---|\n| 1 | 2 |\nTable: cap\n\nafter\n",
 		"!---\n![a](b)\n\n![c](d)\n!---\nFigure: cap\n\nafter\n",
+		"!---\n```\ncode\n```\n!---\n\nafter\n",
+		"!---\n> q\n!---\n\nafter\n",
+		"!---\n| a |\n|---|\n| 1 |\n!---\n\nafter\n",
+		"!----\n!---\n> q\n!---\n!----\n\nafter\n",
+		"{.wide}\n!---\n> q\n!---\nFigure: cap\n\nafter\n",
+		"{.wide}\n> q\n\nQuote: cap\n\nafter\n",
 		"see (#ref) and (#ref, sec 1)\n",
 		"[@a] and [@!a, p. 3; @-b]\n",
 		"(!item) (!!item, sub)\n",
