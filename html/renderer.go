@@ -161,7 +161,13 @@ func (r *Renderer) Text(w io.Writer, text *ast.Text) {
 	if r.Opts.Flags&Smartypants != 0 {
 		r.textBuf.Reset()
 		EscapeHTML(&r.textBuf, text.Literal)
-		r.sr.process(w, r.textBuf.Bytes(), smartPrevByte(text))
+		if r.DisableTags > 0 {
+			// Alt text is an attribute value, so it cannot hold the
+			// <sup> and <sub> of a smart fraction.
+			r.sr.processPlain(w, r.textBuf.Bytes(), smartPrevByte(text))
+		} else {
+			r.sr.process(w, r.textBuf.Bytes(), smartPrevByte(text))
+		}
 	} else {
 		// The parsers decode entities, so an entity left in the text, even of
 		// a link, was escaped and is shown as written.
