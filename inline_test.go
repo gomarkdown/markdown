@@ -308,6 +308,18 @@ func TestEmphasisLink(t *testing.T) {
 		"*incomplete [link] definition*\n",
 		"<p><em>incomplete [link] definition</em></p>\n",
 
+		"max_conns in [Go](/Go_(lang)) and more\n",
+		"<p>max_conns in <a href=\"/Go_(lang)\">Go</a> and more</p>\n",
+
+		"_see [Go](/Go_(lang)) here_\n",
+		"<p><em>see <a href=\"/Go_(lang)\">Go</a> here</em></p>\n",
+
+		"*see [a](/b*(c(d)*e)) here*\n",
+		"<p><em>see <a href=\"/b*(c(d)*e)\">a</a> here</em></p>\n",
+
+		"*see [a](/b(c* here\n",
+		"<p><em>see [a](/b(c</em> here</p>\n",
+
 		"*it's [emphasis*] (not link)\n",
 		"<p><em>it's [emphasis</em>] (not link)</p>\n",
 
