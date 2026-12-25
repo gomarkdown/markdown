@@ -476,6 +476,34 @@ func (p *Parser) commonMarkTableInterrupts(data []byte) bool {
 	return hasHeader
 }
 
+// commonMarkStartsBlock reports whether a line starts a block, for a table
+// body, which has no paragraph. Unlike commonMarkInterrupts, an empty list
+// item, an ordered list not starting at 1 and an HTML block of type 7 start a
+// block here: the paragraph exceptions don't apply to a table.
+func commonMarkStartsBlock(line []byte) bool {
+	if commonMarkInterrupts(line) {
+		return true
+	}
+	if kind, _ := commonMarkHTMLStart(line); kind > 0 {
+		return true
+	}
+	_, isItem := commonMarkListPrefix(line)
+	return isItem
+}
+
+// tableRowEnds reports whether the line at data, a line of a table body with
+// pipes pipes, ends the table. Outside CommonMark mode a line without a pipe
+// does. In CommonMark mode the table ends at a blank line, at the start of
+// another block, at a line indented by 4 spaces, and at a lazy continuation
+// line of a container. Any other line is a row, with or without a pipe.
+func (p *Parser) tableRowEnds(data []byte, pipes int) bool {
+	if p.Opts.Flags&CommonMark == 0 {
+		return pipes == 0
+	}
+	line, _ := commonMarkLine(data)
+	return commonMarkBlank(line) || commonMarkIndent(line) >= 4 || p.commonMarkLazy(data) || commonMarkStartsBlock(line)
+}
+
 func (p *Parser) commonMarkTable(data []byte) int {
 	if ok, _ := p.commonMarkTableStart(data); !ok {
 		return 0

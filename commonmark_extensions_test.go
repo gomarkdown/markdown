@@ -109,6 +109,67 @@ func TestTablePipeOnlyRows(t *testing.T) {
 	}
 }
 
+// In CommonMark mode a line without a pipe is a row, as in GFM example 202. It
+// ends the table only at a blank line, at the start of another block, or as a
+// lazy continuation line of a container.
+func TestCommonMarkTableRowWithoutPipe(t *testing.T) {
+	const head = "<table>\n<thead>\n<tr>\n<th>a</th>\n<th>b</th>\n</tr>\n</thead>\n\n<tbody>\n"
+	const bar = "<tr>\n<td>bar</td>\n<td></td>\n</tr>\n"
+	const end = "</tbody>\n</table>\n"
+	tests := []struct{ input, want string }{
+		// GFM example 202
+		{"| abc | def |\n| --- | --- |\n| bar | baz |\nbar\n\nbar\n",
+			"<table>\n<thead>\n<tr>\n<th>abc</th>\n<th>def</th>\n</tr>\n</thead>\n\n<tbody>\n" +
+				"<tr>\n<td>bar</td>\n<td>baz</td>\n</tr>\n\n" + bar + end + "<p>bar</p>\n"},
+		// GFM example 201
+		{"| abc | def |\n| --- | --- |\n| bar | baz |\n> bar\n",
+			"<table>\n<thead>\n<tr>\n<th>abc</th>\n<th>def</th>\n</tr>\n</thead>\n\n<tbody>\n" +
+				"<tr>\n<td>bar</td>\n<td>baz</td>\n</tr>\n" + end + "<blockquote>\n<p>bar</p>\n</blockquote>\n"},
+		// a blank line ends the table
+		{"|a|b|\n|-|-|\nbar\n\nbaz\n", head + bar + end + "<p>baz</p>\n"},
+		{"|a|b|\n|-|-|\nbar\n# h\n", head + bar + end + "<h1>h</h1>\n"},
+		{"|a|b|\n|-|-|\nbar\n```\ncode\n```\n", head + bar + end + "<pre><code>code\n</code></pre>\n"},
+		{"|a|b|\n|-|-|\nbar\n***\n", head + bar + end + "<hr />\n"},
+		{"|a|b|\n|-|-|\nbar\n- item\n", head + bar + end + "<ul>\n<li>item</li>\n</ul>\n"},
+		{"|a|b|\n|-|-|\nbar\n<div>\nx\n</div>\n", head + bar + end + "<div>\nx\n</div>\n"},
+		// a line with a pipe that starts another block ends the table too
+		{"|a|b|\n|-|-|\n|x|y|\n- |g|h|\n", head + "<tr>\n<td>x</td>\n<td>y</td>\n</tr>\n" + end + "<ul>\n<li>|g|h|</li>\n</ul>\n"},
+		{"|a|b|\n|-|-|\n|x|y|\n> q | r\n", head + "<tr>\n<td>x</td>\n<td>y</td>\n</tr>\n" + end + "<blockquote>\n<p>q | r</p>\n</blockquote>\n"},
+		{"|a|b|\n|-|-|\nbar\n# h | i\n", head + bar + end + "<h1>h | i</h1>\n"},
+		// four spaces start an indented code block, which ends the table
+		{"|a|b|\n|-|-|\nbar\n    code\n", head + bar + end + "<pre><code>code\n</code></pre>\n"},
+		// GitHub ends the table at these starts, which have no paragraph to interrupt
+		{"|a|b|\n|-|-|\nbar\n2. two\n", head + bar + end + "<ol start=\"2\">\n<li>two</li>\n</ol>\n"},
+		{"|a|b|\n|-|-|\nbar\n1) one\n", head + bar + end + "<ol>\n<li>one</li>\n</ol>\n"},
+		{"|a|b|\n|-|-|\nbar\n2. a | b\n", head + bar + end + "<ol start=\"2\">\n<li>a | b</li>\n</ol>\n"},
+		{"|a|b|\n|-|-|\nbar\n* \n", head + bar + end + "<ul>\n<li></li>\n</ul>\n"},
+		{"|a|b|\n|-|-|\nbar\n<my-tag>\n", head + bar + end + "<my-tag>\n"},
+		{"|a|b|\n|-|-|\nbar\n    code | x\n", head + bar + end + "<pre><code>code | x\n</code></pre>\n"},
+		// GitHub keeps these as rows
+		{"|a|b|\n|-|-|\nbar\n<span>x</span>\n", head + bar + "\n<tr>\n<td><span>x</span></td>\n<td></td>\n</tr>\n" + end},
+		{"|a|b|\n|-|-|\nbar\n<my-tag> | x\n", head + bar + "\n<tr>\n<td><my-tag></td>\n<td>x</td>\n</tr>\n" + end},
+		{"|a|b|\n|-|-|\nbar\n[foo]: /url\n", head + bar + "\n<tr>\n<td>[foo]: /url</td>\n<td></td>\n</tr>\n" + end},
+		{"|a|b|\n|-|-|\nbar\n===\n", head + bar + "\n<tr>\n<td>===</td>\n<td></td>\n</tr>\n" + end},
+		{"|a|b|\n|-|-|\nbar\n:  definition\n", head + bar + "\n<tr>\n<td>:  definition</td>\n<td></td>\n</tr>\n" + end},
+		{"|a|b|\n|-|-|\nbar\n$$\n", head + bar + "\n<tr>\n<td>$$</td>\n<td></td>\n</tr>\n" + end},
+		// a lazy line ends the table even with a pipe
+		{"> |a|b|\n> |-|-|\n> |x|y|\nlazy | z\n",
+			"<blockquote>\n\n<table>\n<thead>\n<tr>\n<th>a</th>\n<th>b</th>\n</tr>\n</thead>\n\n<tbody>\n" +
+				"<tr>\n<td>x</td>\n<td>y</td>\n</tr>\n" + end + "<p>lazy | z</p>\n</blockquote>\n"},
+		// rows after the first keep their order
+		{"|a|b|\n|-|-|\nbar\n|x|y|\n", head + bar + "\n<tr>\n<td>x</td>\n<td>y</td>\n</tr>\n" + end},
+		// a lazy line of a quote is not a row of its table
+		{"> |a|b|\n> |-|-|\n> |c|d|\nlazy\n",
+			"<blockquote>\n\n<table>\n<thead>\n<tr>\n<th>a</th>\n<th>b</th>\n</tr>\n</thead>\n\n<tbody>\n" +
+				"<tr>\n<td>c</td>\n<td>d</td>\n</tr>\n" + end + "<p>lazy</p>\n</blockquote>\n"},
+	}
+	for _, test := range tests {
+		if got := commonMarkExtHTML(test.input, parser.Tables); got != test.want {
+			t.Errorf("%q\nwant:\n%s\ngot:\n%s", test.input, test.want, got)
+		}
+	}
+}
+
 // The spaces before the first pipe of a row aren't a cell, unless the table is
 // written without the outer pipes.
 func TestTableIndentedRow(t *testing.T) {
