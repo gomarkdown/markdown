@@ -645,10 +645,19 @@ func cleanWithoutTrim(text []byte) []byte {
 
 // isCommonMarkDoc returns true if node is in a document parsed as CommonMark.
 func isCommonMarkDoc(node ast.Node) bool {
-	for ; node != nil; node = node.GetParent() {
+	for node != nil {
 		if doc, ok := node.(*ast.Document); ok {
 			return doc.CommonMark
 		}
+		parent := node.GetParent()
+		// The legacy parser only puts text in an image. CommonMark nests images
+		// without a limit, so walking up from each one would be quadratic.
+		if _, inImage := parent.(*ast.Image); inImage {
+			if _, isText := node.(*ast.Text); !isText {
+				return true
+			}
+		}
+		node = parent
 	}
 	return false
 }
