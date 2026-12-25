@@ -110,12 +110,21 @@ func (p *Parser) paragraph(data []byte) int {
 				// ignore leading and trailing whitespace
 				eol := i - 1
 				prev = textutil.SkipChar(data[:eol], prev, ' ')
-				eol = prev + len(bytes.TrimRight(data[prev:eol], " "))
+				eol = backHSpace(data, prev, eol)
+
+				id := ""
+				if p.extensions&HeadingIDs != 0 {
+					// a heading needs some text before the {#id}
+					j, k := findBraceID(data, prev, eol)
+					if textEnd := backHSpace(data, prev, j); k == eol-1 && textEnd > prev {
+						id, eol = string(data[j+2:k]), textEnd
+					}
+				}
 
 				block := &ast.Heading{
 					Level: level,
 				}
-				p.setHeadingID(block, "", data[prev:eol])
+				p.setHeadingID(block, id, data[prev:eol])
 
 				block.Content = data[prev:eol]
 				p.AddBlock(block)

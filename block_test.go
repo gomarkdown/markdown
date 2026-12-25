@@ -169,6 +169,18 @@ func TestUnderlineHeadersAtEndOfInput(t *testing.T) {
 	doTestsParam(t, tests, TestParams{Flags: html.UseXHTML})
 }
 
+func TestUnderlineHeadersIDExtension(t *testing.T) {
+	tests := []string{
+		"Header 1 {#someid}\n===\n", "<h1 id=\"someid\">Header 1</h1>\n",
+		"text\n*Header* 2   {#someid}  \n---\n", "<p>text</p>\n\n<h2 id=\"someid\"><em>Header</em> 2</h2>\n",
+		"Header {#someid}\t\n===\n", "<h1 id=\"someid\">Header</h1>\n",
+		"Header {#someid} trailing\n===\n", "<h1>Header {#someid} trailing</h1>\n",
+		"Header {#someid\n===\n", "<h1>Header {#someid</h1>\n",
+		"{#someid}\n===\n", "<h1>{#someid}</h1>\n",
+	}
+	doTestsParam(t, tests, TestParams{extensions: parser.HeadingIDs})
+}
+
 func TestUnderlineHeadersAutoIDs(t *testing.T) {
 	doTestsBlock(t, "UnderlineHeadersAutoIDs.tests", parser.AutoHeadingIDs)
 }
