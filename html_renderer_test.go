@@ -490,6 +490,18 @@ func TestTOCEntryHasNoNestedLinks(t *testing.T) {
 		"<nav>\n\n<ul>\n<li><a href=\"#toc_0\">http://a.com</a></li>\n</ul>\n\n</nav>\n\n<h1 id=\"toc_0\"><a href=\"http://a.com\">http://a.com</a></h1>\n",
 	}, TestParams{extensions: parser.CommonExtensions, Flags: html.TOC})
 
+	// A raw anchor stays in the heading only, where links to it should go.
+	doTestsParam(t, []string{
+		"# <a name=\"x\"></a>The <b>docs</b>\n",
+		"<nav>\n\n<ul>\n<li><a href=\"#toc_0\">The <b>docs</b></a></li>\n</ul>\n\n</nav>\n\n<h1 id=\"toc_0\"><a name=\"x\"></a>The <b>docs</b></h1>\n",
+
+		"# <a href=\"http://a.com\">http://a.com</a> x\n",
+		"<nav>\n\n<ul>\n<li><a href=\"#toc_0\">http://a.com x</a></li>\n</ul>\n\n</nav>\n\n<h1 id=\"toc_0\"><a href=\"http://a.com\">http://a.com</a> x</h1>\n",
+
+		"# <A HREF=\"/d\">docs</A> <abbr>x</abbr>\n",
+		"<nav>\n\n<ul>\n<li><a href=\"#toc_0\">docs <abbr>x</abbr></a></li>\n</ul>\n\n</nav>\n\n<h1 id=\"toc_0\"><A HREF=\"/d\">docs</A> <abbr>x</abbr></h1>\n",
+	}, TestParams{extensions: parser.CommonExtensions, Flags: html.TOC})
+
 	// The reference in the heading keeps the id that the return link points at.
 	doTestsParam(t, []string{
 		"# A[^1]\n\n[^1]: note\n",
