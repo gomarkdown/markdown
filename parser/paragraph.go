@@ -113,7 +113,10 @@ func (p *Parser) paragraph(data []byte) int {
 				eol = backHSpace(data, prev, eol)
 
 				id := ""
-				if p.extensions&HeadingIDs != 0 {
+				attr, textEnd := p.trailingHeadingAttribute(data, prev, eol, false)
+				if attr != nil {
+					eol = textEnd
+				} else if p.extensions&HeadingIDs != 0 {
 					// a heading needs some text before the {#id}
 					j, k := findBraceID(data, prev, eol)
 					if textEnd := backHSpace(data, prev, j); k == eol-1 && textEnd > prev {
@@ -128,6 +131,7 @@ func (p *Parser) paragraph(data []byte) int {
 
 				block.Content = data[prev:eol]
 				p.AddBlock(block)
+				applyTrailingHeadingAttribute(block, attr)
 
 				// find the end of the underline
 				return skipUntilChar(data, i, '\n')

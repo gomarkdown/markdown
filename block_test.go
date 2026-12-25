@@ -39,6 +39,20 @@ func TestPrefixHeaderIdAfterBraceInText(t *testing.T) {
 	doTestsParam(t, tests, TestParams{extensions: parser.HeadingIDs})
 }
 
+func TestHeadingTrailingAttributes(t *testing.T) {
+	// With Attributes enabled, a trailing {#id .class} on a heading is an
+	// attribute list, not an id containing a space.
+	tests := []string{
+		"## foo {#myid .bar}\n", "<h2 id=\"myid\" class=\"bar\">foo</h2>\n",
+		"## foo {#myid .bar} ##\n", "<h2 id=\"myid\" class=\"bar\">foo</h2>\n",
+		"## foo {.bar}\n", "<h2 class=\"bar\">foo</h2>\n",
+		"## foo {key=\"v\" .bar}\n", "<h2 class=\"bar\" key=\"v\">foo</h2>\n",
+		"foo {#myid .bar}\n---\n", "<h2 id=\"myid\" class=\"bar\">foo</h2>\n",
+		"## foo {#myid .bar} trailing\n", "<h2>foo {#myid .bar} trailing</h2>\n",
+	}
+	doTestsParam(t, tests, TestParams{extensions: parser.HeadingIDs | parser.Attributes})
+}
+
 func TestPrefixHeaderIdExtension(t *testing.T) {
 	doTestsBlock(t, "PrefixHeaderIdExtension.tests", parser.HeadingIDs)
 }

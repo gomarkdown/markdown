@@ -81,13 +81,64 @@ func isHeadingIDTrailer(data []byte) bool {
 	return true
 }
 
+// trailingHeadingAttribute parses an attribute list such as {#id .class}
+// at the end of a heading line, for the Attributes extension. Without it the
+// list was read as a heading id containing a space and the classes were
+// lost. It returns the attribute and the index where the heading text ends,
+// or nil if the line does not end with an attribute list after some text.
+// Closing '#' markers may follow the list unless closingHashes is false.
+func (p *Parser) trailingHeadingAttribute(data []byte, i, end int, closingHashes bool) (*ast.Attribute, int) {
+	if p.extensions&Attributes == 0 {
+		return nil, end
+	}
+	for j := i; j < end; j++ {
+		if data[j] != '{' || isEscape(data, j) {
+			continue
+		}
+		attr, n := parseAttributeList(data[j:end], false)
+		if n == 0 {
+			continue
+		}
+		trailer := data[j+n : end]
+		if closingHashes {
+			if !isHeadingIDTrailer(trailer) {
+				continue
+			}
+		} else if len(trailer) != 0 {
+			continue
+		}
+		if textEnd := backHSpace(data, i, j); textEnd > i {
+			return attr, textEnd
+		}
+	}
+	return nil, end
+}
+
+// applyTrailingHeadingAttribute merges a trailing attribute list onto a
+// heading that AddBlock has already given any prefix attribute. A prefix
+// attribute id wins over the trailing one, as it did over a trailing {#id}.
+func applyTrailingHeadingAttribute(block *ast.Heading, attr *ast.Attribute) {
+	var prefixID []byte
+	if block.Attribute != nil && len(block.Attribute.ID) > 0 {
+		prefixID = block.Attribute.ID
+	}
+	applyAttribute(block, attr)
+	if prefixID != nil {
+		block.Attribute.ID = prefixID
+	}
+}
+
 // parseHeadingContent extracts the text range and optional {#id} for a heading
 // whose content starts at i and whose line ends just before the newline at end.
-// It returns the heading id ("" if none) and the index where the heading text
-// ends (after trimming a trailing {#id}, any closing '#' markers, and spaces
-// and tabs).
-func (p *Parser) parseHeadingContent(data []byte, i, end int) (id string, contentEnd int) {
+// It returns the heading id ("" if none), a trailing attribute list for the
+// Attributes extension (nil if none), and the index where the heading text
+// ends (after trimming a trailing {#id} or attribute list, any closing '#'
+// markers, and spaces and tabs).
+func (p *Parser) parseHeadingContent(data []byte, i, end int) (id string, attr *ast.Attribute, contentEnd int) {
 	end = backHSpace(data, i, end)
+	if attr, textEnd := p.trailingHeadingAttribute(data, i, end, true); attr != nil {
+		return "", attr, textEnd
+	}
 	if p.extensions&HeadingIDs != 0 {
 		j, k := findBraceID(data, i, end)
 		// Extract the heading id only when the {#id} ends the heading,
@@ -113,7 +164,7 @@ func (p *Parser) parseHeadingContent(data []byte, i, end int) (id string, conten
 	if p.extensions&SpaceHeadings != 0 && end > i && !IsSpace(data[end-1]) {
 		end = textEnd
 	}
-	return id, backHSpace(data, i, end)
+	return id, nil, backHSpace(data, i, end)
 }
 
 // backHSpace returns end moved back over the spaces and tabs before it, but
@@ -201,7 +252,7 @@ func (p *Parser) prefixHeading(data []byte) int {
 	level := textutil.SkipCharN(data, 0, '#', 6)
 	i := skipHSpace(data, level)
 	end := skipUntilChar(data, i, '\n')
-	id, textEnd := p.parseHeadingContent(data, i, end)
+	id, attr, textEnd := p.parseHeadingContent(data, i, end)
 	if textEnd > i {
 		block := &ast.Heading{
 			Container: ast.Container{Content: data[i:textEnd]},
@@ -209,6 +260,7 @@ func (p *Parser) prefixHeading(data []byte) int {
 		}
 		p.setHeadingID(block, id, data[i:textEnd])
 		p.AddBlock(block)
+		applyTrailingHeadingAttribute(block, attr)
 	}
 	return end
 }
@@ -241,7 +293,7 @@ func (p *Parser) isPrefixSpecialHeading(data []byte) bool {
 func (p *Parser) prefixSpecialHeading(data []byte) int {
 	i := skipHSpace(data, 2) // ".#" skipped
 	end := skipUntilChar(data, i, '\n')
-	id, textEnd := p.parseHeadingContent(data, i, end)
+	id, attr, textEnd := p.parseHeadingContent(data, i, end)
 	if textEnd > i {
 		// Content only, same as other headings. Literal would be written again
 		// on top of the inlines parsed from Content.
@@ -252,6 +304,7 @@ func (p *Parser) prefixSpecialHeading(data []byte) int {
 		}
 		p.setHeadingID(block, id, data[i:textEnd])
 		p.AddBlock(block)
+		applyTrailingHeadingAttribute(block, attr)
 	}
 	return end
 }
