@@ -1,6 +1,9 @@
 package parser
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestLinesUntilEmpty(t *testing.T) {
 	data := `Figure: foo bar bar foo
@@ -35,5 +38,16 @@ foo bar {#heading-id}
 `
 	if id, _ := captionID([]byte(data)); id == "" {
 		t.Errorf("want %s, got nothing", "heading-id")
+	}
+}
+
+func TestCaptionIDAfterBraceInText(t *testing.T) {
+	data := "Figure: use {#name} for ids {#fig-id}\n"
+	id, start := captionID([]byte(data))
+	if id != "fig-id" {
+		t.Errorf("want %q, got %q", "fig-id", id)
+	}
+	if want := strings.LastIndex(data, "{#"); start != want {
+		t.Errorf("want start %d, got %d", want, start)
 	}
 }

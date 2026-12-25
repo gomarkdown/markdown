@@ -56,11 +56,15 @@ func (p *Parser) isPrefixHeading(data []byte) bool {
 }
 
 // findBraceID finds a {#id} in data[from:end]. It returns the index j of the
-// first "{#", or end-1 when there is none, and the index k of the first '}'
-// after j, or end when there is none.
+// last "{#", or end-1 when there is none, and the index k of the first '}'
+// after j, or end when there is none. The last "{#" is used because an id
+// ends the line, and the text before it may contain "{#" too.
 func findBraceID(data []byte, from, end int) (j, k int) {
-	for j = from; j < end-1 && (data[j] != '{' || data[j+1] != '#'); j++ {
+	j = bytes.LastIndex(data[from:end], []byte("{#"))
+	if j < 0 {
+		return end - 1, end
 	}
+	j += from
 	for k = j + 1; k < end && data[k] != '}'; k++ {
 	}
 	return j, k
