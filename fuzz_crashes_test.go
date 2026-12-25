@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gomarkdown/markdown/ast"
 	"github.com/gomarkdown/markdown/html"
 	"github.com/gomarkdown/markdown/parser"
 )
@@ -572,5 +573,28 @@ func TestNestedListMarkersLinear(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			parseWithParserShortTimeout(t, input, parser.New())
 		})
+	}
+}
+
+// The text of an inline footnote is parsed on its own, so inline footnotes in
+// inline footnotes were not limited, and parsing them was quadratic.
+func TestNestedInlineFootnotes(t *testing.T) {
+	const n = 20000
+	source := strings.Repeat("^[", n) + "x" + strings.Repeat("]", n)
+	p := parser.NewWithExtensions(parser.CommonExtensions | parser.Footnotes)
+	start := time.Now()
+	doc := p.Parse([]byte(source))
+	if elapsed := time.Since(start); elapsed > 2*time.Second {
+		t.Fatalf("parsing nested footnotes took %s; possible O(n^2)", elapsed)
+	}
+	notes := 0
+	ast.WalkFunc(doc, func(node ast.Node, entering bool) ast.WalkStatus {
+		if link, ok := node.(*ast.Link); ok && entering && link.NoteID != 0 {
+			notes++
+		}
+		return ast.GoToNext
+	})
+	if notes != 64 {
+		t.Fatalf("got %d nested footnotes, want 64", notes)
 	}
 }

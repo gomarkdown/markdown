@@ -54,6 +54,7 @@ type Parser struct {
 	inlineCallback [256]InlineParser
 	nesting        int
 	maxNesting     int
+	noteNesting    int // nesting of the inline footnote whose text is parsed
 	InsideLink     bool
 	indexCnt       int // incremented after every index
 
@@ -430,12 +431,14 @@ func (p *Parser) parseRefsToAST() {
 			flags &^= ast.ListItemBeginningOfList | ast.ListItemContainsBlock
 		}
 		for _, ref := range notes {
+			p.noteNesting = ref.nesting
 			if ref.hasBlock {
 				p.parseInlineContainers(ref.footnote)
 			} else {
 				p.Inline(ref.footnote, bytes.TrimRight(ref.title, " \n"))
 			}
 		}
+		p.noteNesting = 0
 	}
 	above := list.Parent
 	p.tip = above
