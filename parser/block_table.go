@@ -52,10 +52,12 @@ func (p *Parser) tableRow(data []byte, columns []ast.CellAlignFlags, header bool
 	commonMark := p.Opts.Flags&CommonMark != 0
 	i := 0
 	if commonMark {
-		i = textutil.SkipCharN(data, skipHSpace(data, 0), '|', 1)
-	} else {
-		i = textutil.SkipChar(data, 0, '|')
+		i = skipHSpace(data, 0)
 	}
+	// Of the pipes at the start of a row, each one after the first ends an
+	// empty cell: there is no cell before it that could span columns.
+	leading := textutil.SkipChar(data, i, '|')
+	i = textutil.SkipCharN(data, i, '|', 1)
 
 	n := len(data)
 	colspans := 0 // keep track of total colspan in this row.
@@ -78,7 +80,7 @@ func (p *Parser) tableRow(data []byte, columns []ast.CellAlignFlags, header bool
 		// treats extra pipes as a colspan.
 		for textutil.ByteAt(data, i, '|') && !isEscape(data, i) {
 			i++
-			if commonMark {
+			if commonMark || i <= leading {
 				break
 			}
 			colspan++

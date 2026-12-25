@@ -89,6 +89,20 @@ func TestTableColspanLastRowWithoutNewline(t *testing.T) {
 	}
 }
 
+// Without the CommonMark mode, repeated pipes at the start of a row are empty
+// cells too, because there is no cell before them that could span columns.
+func TestTableEmptyFirstCells(t *testing.T) {
+	input := "||A|B|\n|---|---|---|\n|r|1|2|\n|| 3 | 4 |\n|||5|\n||wide||\n"
+	want := "<table>\n<thead>\n<tr>\n<th></th>\n<th>A</th>\n<th>B</th>\n</tr>\n</thead>\n\n" +
+		"<tbody>\n<tr>\n<td>r</td>\n<td>1</td>\n<td>2</td>\n</tr>\n\n" +
+		"<tr>\n<td></td>\n<td>3</td>\n<td>4</td>\n</tr>\n\n" +
+		"<tr>\n<td></td>\n<td></td>\n<td>5</td>\n</tr>\n\n" +
+		"<tr>\n<td></td>\n<td colspan=\"2\">wide</td>\n</tr>\n</tbody>\n</table>\n"
+	if got := string(ToHTML([]byte(input), parser.NewWithExtensions(parser.Tables), nil)); got != want {
+		t.Errorf("want:\n%s\ngot:\n%s", want, got)
+	}
+}
+
 func TestTablePipeOnlyRows(t *testing.T) {
 	const head = "<table>\n<thead>\n<tr>\n<th>a</th>\n<th>b</th>\n</tr>\n</thead>\n\n<tbody>\n"
 	const empty = "<tr>\n<td></td>\n<td></td>\n</tr>\n"
