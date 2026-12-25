@@ -785,8 +785,17 @@ func startsWithEntityAcross(head, tail []byte) bool {
 	return (i > n || j > startJ) && textutil.ByteAt(tail, j, ';')
 }
 
+// isWordRune returns false for a character next to which _ can start or end
+// emphasis.
+func isWordRune(r rune) bool {
+	if r < 0x80 {
+		return isWordChar(byte(r))
+	}
+	return !unicode.IsPunct(r) && !unicode.IsSymbol(r) && !unicode.IsSpace(r)
+}
+
 func isWordChar(c byte) bool {
-	return c >= 0x80 || c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z'
+	return c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z'
 }
 
 // escapeText escapes the characters in the text of a node that would otherwise
@@ -815,7 +824,9 @@ func escapeText(clean []byte, text *ast.Text) []byte {
 			needsEscape = true
 		case '_':
 			// not emphasis inside of a word
-			needsEscape = i == 0 || i == last || !isWordChar(clean[i-1]) || !isWordChar(clean[i+1])
+			before, _ := utf8.DecodeLastRune(clean[:i])
+			after, _ := utf8.DecodeRune(clean[i+1:])
+			needsEscape = i == 0 || i == last || !isWordRune(before) || !isWordRune(after)
 		case '<':
 			needsEscape = i == last || clean[i+1] != ' '
 		case '~':

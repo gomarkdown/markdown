@@ -44,6 +44,18 @@ func TestNoIntraEmphasis(t *testing.T) {
 		"_a_\n",
 		"<p><em>a</em></p>\n",
 
+		"*a*\u2122 _b_\u00a9 *c*\u20ac\n",
+		"<p><em>a</em>\u2122 <em>b</em>\u00a9 <em>c</em>\u20ac</p>\n",
+
+		"*done*\U0001F389 \U0001F389*done*\n",
+		"<p><em>done</em>\U0001F389 \U0001F389<em>done</em></p>\n",
+
+		"5*\u20ac3 and 4*\u20ac2, a_b_\u2122\n",
+		"<p>5*\u20ac3 and 4*\u20ac2, a_b_\u2122</p>\n",
+
+		"*caf*\u00e9\n",
+		"<p>*caf*\u00e9</p>\n",
+
 		"_snake_case_\n",
 		"<p><em>snake_case</em></p>\n",
 
