@@ -204,6 +204,11 @@ func math(_ *Parser, data []byte, offset int) (int, ast.Node) {
 		return 0, nil
 	}
 
+	// like Pandoc, a '$' before a digit doesn't end math: "$5 and $10"
+	if textutil.SkipDigits(data, end+1) > end+1 {
+		return 0, nil
+	}
+
 	return end + 1, &ast.Math{Leaf: ast.Leaf{Literal: data[1:end]}}
 }
 

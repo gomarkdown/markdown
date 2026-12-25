@@ -2062,6 +2062,15 @@ func TestInlineMath(t *testing.T) {
 		`cost $5 or \$6`,
 		`<p>cost $5 or $6</p>
 `,
+
+		// prices, not math
+		`from $5 to $10, not $20`,
+		`<p>from $5 to $10, not $20</p>
+`,
+
+		`$2$ and $x$, $5`,
+		`<p><span class="math inline">\(2\)</span> and <span class="math inline">\(x\)</span>, $5</p>
+`,
 	}, TestParams{Flags: html.SkipHTML, extensions: parser.CommonExtensions})
 }
 
