@@ -1191,9 +1191,11 @@ func (r *Renderer) captionFigure(w io.Writer, node *ast.CaptionFigure, entering 
 		}
 	}
 	// a code block, a quote or a table can have a caption directly after it,
-	// anything else has to be in a figure block
+	// anything else has to be in a figure block, and so do a figure without a
+	// caption and one with its own attributes, which would go to the inner block
 	prefix, separator := "", "\n"
-	if len(children) == 1 {
+	attr := nodeAttribute(node)
+	if caption != nil && len(children) == 1 && (attr == nil || attr == nodeAttribute(children[0])) {
 		switch children[0].(type) {
 		case *ast.CodeBlock:
 			prefix = "Figure: "
@@ -1209,12 +1211,19 @@ func (r *Renderer) captionFigure(w io.Writer, node *ast.CaptionFigure, entering 
 		r.outs(w, separator)
 	} else {
 		prefix = "Figure: "
-		r.outs(w, "!---\n")
+		var body bytes.Buffer
 		for _, child := range children {
-			r.out(w, bytes.Trim(r.render(child), "\n"))
-			r.outs(w, "\n\n")
+			body.Write(bytes.Trim(r.render(child), "\n"))
+			body.WriteString("\n\n")
 		}
-		r.outs(w, "!---\n")
+		// longer than the marker of a figure block inside this one
+		marker := "!---"
+		for bytes.Contains(body.Bytes(), []byte(marker)) {
+			marker += "-"
+		}
+		r.outs(w, marker+"\n")
+		r.out(w, body.Bytes())
+		r.outs(w, marker+"\n")
 	}
 	if caption != nil {
 		r.outs(w, prefix)
