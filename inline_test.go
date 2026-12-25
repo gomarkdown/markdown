@@ -1411,6 +1411,15 @@ what happens here
 
 	"fact^[note] (see) w\n",
 	"<p>fact<sup class=\"footnote-ref\" id=\"fnref:note\"><a href=\"#fn:note\">1</a></sup> (see) w</p>\n\n<div class=\"footnotes\">\n\n<hr />\n\n<ol>\n<li id=\"fn:note\">note</li>\n</ol>\n\n</div>\n",
+
+	"fact^[note](see below) w\n",
+	"<p>fact<sup class=\"footnote-ref\" id=\"fnref:note\"><a href=\"#fn:note\">1</a></sup>(see below) w</p>\n\n<div class=\"footnotes\">\n\n<hr />\n\n<ol>\n<li id=\"fn:note\">note</li>\n</ol>\n\n</div>\n",
+
+	"fact^[note](unclosed\n",
+	"<p>fact<sup class=\"footnote-ref\" id=\"fnref:note\"><a href=\"#fn:note\">1</a></sup>(unclosed</p>\n\n<div class=\"footnotes\">\n\n<hr />\n\n<ol>\n<li id=\"fn:note\">note</li>\n</ol>\n\n</div>\n",
+
+	"fact^[note] [a]\n\n[a]: /u\n",
+	"<p>fact<sup class=\"footnote-ref\" id=\"fnref:note\"><a href=\"#fn:note\">1</a></sup> <a href=\"/u\">a</a></p>\n\n<div class=\"footnotes\">\n\n<hr />\n\n<ol>\n<li id=\"fn:note\">note</li>\n</ol>\n\n</div>\n",
 }
 
 // A footnote from ReferenceOverride is a new reference for each use, and
