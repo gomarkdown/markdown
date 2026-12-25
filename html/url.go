@@ -35,6 +35,10 @@ func AddAbsPrefix(link []byte, prefix string) []byte {
 	if len(link) == 0 || prefix == "" || !isRelativeLink(link) || link[0] == '.' {
 		return link
 	}
+	// file:// needs both slashes
+	if !strings.HasSuffix(prefix, "://") {
+		prefix = strings.TrimSuffix(prefix, "/")
+	}
 	if link[0] != '/' {
 		prefix += "/"
 	}

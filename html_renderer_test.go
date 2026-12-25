@@ -303,6 +303,28 @@ func TestAbsolutePrefixRelativeImagePath(t *testing.T) {
 	doTestsParam(t, tests, params)
 }
 
+func TestAbsolutePrefixTrailingSlash(t *testing.T) {
+	tests := []string{
+		"[a](/guide) [b](#top) ![](/logo.png) ![](image.png)",
+		`<p><a href="/public/guide">a</a> <a href="/public/#top">b</a> <img src="/public/logo.png" alt=""> <img src="/public/image.png" alt=""></p>` + "\n",
+	}
+	for _, prefix := range []string{"/public", "/public/"} {
+		doTestsParam(t, tests, TestParams{
+			RendererOptions: html.RendererOptions{AbsolutePrefix: prefix},
+			extensions:      parser.CommonExtensions,
+		})
+	}
+
+	tests = []string{
+		"![](/logo.png)",
+		`<p><img src="file:///logo.png" alt=""></p>` + "\n",
+	}
+	doTestsParam(t, tests, TestParams{
+		RendererOptions: html.RendererOptions{AbsolutePrefix: "file://"},
+		extensions:      parser.CommonExtensions,
+	})
+}
+
 func TestBlockquoteAfterListWithInsufficientIndent(t *testing.T) {
 	tests := []string{
 		"1. list\n  > blockquote\n",
