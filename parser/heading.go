@@ -166,14 +166,14 @@ func (p *Parser) setTextHeadingIDs() {
 				markup = true
 			case *ast.HTMLSpan:
 				// "<10 km/h>" is not a tag and the page shows it: it is text
-				if lit := n.Literal; len(lit) > 1 && (lit[1] == '/' || lit[1] == '!' || lit[1] == '?' || unicode.IsLetter(rune(lit[1]))) {
+				if lit := n.Literal; len(lit) > 1 && (lit[1] == '/' || lit[1] == '!' || lit[1] == '?' || IsLetter(lit[1])) {
 					markup = true
 				} else {
 					text = append(text, lit...)
 				}
 			case *ast.Text, *ast.Code, *ast.Subscript, *ast.Superscript, *ast.Math:
 				text = append(text, node.AsLeaf().Literal...)
-			case *ast.NonBlockingSpace:
+			case *ast.Softbreak, *ast.Hardbreak, *ast.NonBlockingSpace:
 				text = append(text, ' ')
 			case *ast.Citation:
 				for _, dest := range n.Destination {
@@ -182,7 +182,7 @@ func (p *Parser) setTextHeadingIDs() {
 			case *ast.CrossReference:
 				text = append(append(text, ' '), n.Destination...)
 			case *ast.Callout:
-				text = append(text, n.ID...)
+				text = append(append(text, ' '), n.ID...)
 			}
 			return ast.GoToNext
 		})

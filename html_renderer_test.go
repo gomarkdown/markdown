@@ -609,6 +609,7 @@ func TestAutoHeadingIDIgnoresLinkAndHTMLMarkup(t *testing.T) {
 		"## [Setup](/u) [@!RFC1035]\n": "setup-rfc1035",
 		"## [Setup](/u) (#ref)\n":      "setup-ref",
 		"## [Setup](/u) <<1>>\n":       "setup-1",
+		"## [Setup](/u)<<1>>\n":        "setup-1",
 	} {
 		mm := parser.NewWithExtensions(parser.CommonExtensions | parser.AutoHeadingIDs | parser.Mmark)
 		if got := headingIDs(ToHTML([]byte(input), mm, nil)); !reflect.DeepEqual(got, []string{want}) {
@@ -619,6 +620,11 @@ func TestAutoHeadingIDIgnoresLinkAndHTMLMarkup(t *testing.T) {
 	p := parser.NewWithExtensions(parser.CommonExtensions | parser.AutoHeadingIDs)
 	if got := headingIDs(ToHTML([]byte("## [Setup](/u) {#custom}\n"), p, nil)); !reflect.DeepEqual(got, []string{"custom"}) {
 		t.Errorf("explicit id: got %q", got)
+	}
+	// a hard break in a multi-line CommonMark setext heading separates words
+	cm := parser.NewCommonMarkWithExtensions(parser.CommonExtensions | parser.AutoHeadingIDs)
+	if got := headingIDs(ToHTML([]byte("[Setup](/u)  \nGuide\n-----\n"), cm, nil)); !reflect.DeepEqual(got, []string{"setup-guide"}) {
+		t.Errorf("setext hard break: got %q", got)
 	}
 }
 
