@@ -50,4 +50,8 @@ func TestCaptionIDAfterBraceInText(t *testing.T) {
 	if want := strings.LastIndex(data, "{#"); start != want {
 		t.Errorf("want start %d, got %d", want, start)
 	}
+	// an unclosed "{#" at the end is not an id
+	if id, _ := captionID([]byte("Figure: text {#unclosed")); id != "" {
+		t.Errorf("unclosed id: want empty, got %q", id)
+	}
 }
