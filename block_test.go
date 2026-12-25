@@ -488,10 +488,6 @@ func TestFencedCodeInListItemIndentation(t *testing.T) {
 		"- a\n     ```\n     x\n\n     y\n- b\n",
 		"<ul>\n<li>a\n ```\n x\n\n y</li>\n<li>b</li>\n</ul>\n",
 
-		// other text after a blank line still needs 4 spaces
-		"- a\n\n  b\n",
-		"<ul>\n<li>a</li>\n</ul>\n\n<p>b</p>\n",
-
 		// a ~~~ fence in a tight item
 		"- a\n  ~~~\n  x\n  ~~~\n- b\n",
 		"<ul>\n<li>a\n<pre><code>x\n</code></pre></li>\n<li>b</li>\n</ul>\n",
@@ -515,6 +511,32 @@ func TestFencedCodeInListItemIndentation(t *testing.T) {
 
 		"- a\n  1. ```go\n     x\n       y\n     ```\n",
 		"<ul>\n<li>a\n\n<ol>\n<li>\n<pre><code class=\"language-go\">x\n  y\n</code></pre>\n</li>\n</ol></li>\n</ul>\n",
+	}, TestParams{extensions: parser.CommonExtensions})
+}
+
+// Text after a blank line belongs to the item if it is indented to its content.
+func TestListItemTextAfterBlankLine(t *testing.T) {
+	doTestsParam(t, []string{
+		"- a\n\n  b\n",
+		"<ul>\n<li><p>a</p>\n\n<p>b</p></li>\n</ul>\n",
+
+		"1. a\n\n   b\n\n   ```\n   x\n   ```\n\n2. c\n",
+		"<ol>\n<li><p>a</p>\n\n<p>b</p>\n\n<pre><code>x\n</code></pre></li>\n\n<li><p>c</p></li>\n</ol>\n",
+
+		// the text belongs to the outer item
+		"- a\n  - b\n\n  c\n",
+		"<ul>\n<li><p>a</p>\n\n<ul>\n<li>b</li>\n</ul>\n\n<p>c</p></li>\n</ul>\n",
+
+		// less indentation than the content ends the list
+		"- a\n\n b\n",
+		"<ul>\n<li>a</li>\n</ul>\n\n<p>b</p>\n",
+
+		"1. a\n\n  b\n",
+		"<ol>\n<li>a</li>\n</ol>\n\n<p>b</p>\n",
+
+		// a definition list still needs 4 spaces
+		"a\n: b\n\n  c\n",
+		"<dl>\n<dt>a</dt>\n<dd>b</dd>\n</dl>\n\n<p>c</p>\n",
 	}, TestParams{extensions: parser.CommonExtensions})
 }
 
