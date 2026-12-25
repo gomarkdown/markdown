@@ -182,6 +182,36 @@ func TestGHSA_h7w2_xgxh_p66q_UnmatchedEmphasisBrackets(t *testing.T) {
 	parseWithShortTimeout(t, input)
 }
 
+// GHSA-jfg4-7rxq-3qmh: an indented kramdown-style after-block IAL with no
+// preceding block caused paragraph() to return 0 and Parser.Block to loop
+// forever.
+func TestGHSA_jfg4_7rxq_3qmh_IndentedAfterBlockIAL(t *testing.T) {
+	tests := []struct {
+		name  string
+		ext   parser.Extensions
+		input string
+		want  string
+	}{
+		{"start of document", parser.CommonExtensions | parser.Attributes, " {:.}", "<p>{:.}</p>\n"},
+		{"indented class", parser.CommonExtensions | parser.Attributes, " {: .a}\n", "<p>{: .a}</p>\n"},
+		{"three spaces", parser.CommonExtensions | parser.Attributes, "   {: .a}\n", "<p>{: .a}</p>\n"},
+		{"after blank line", parser.CommonExtensions | parser.Attributes, "\n {:.}\n", "<p>{:.}</p>\n"},
+		{"after prefix attr", parser.CommonExtensions | parser.Attributes, "{: .a}\n {:.}\n", "<p class=\"a\">{:.}</p>\n"},
+		{"after footnote def", parser.CommonExtensions | parser.Attributes | parser.Footnotes, "[^1]: note\n {:.}\n", "<p>{:.}</p>\n"},
+		{"after empty heading", parser.Attributes, "#\n {:.}\n", "<p>{:.}</p>\n"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			p := parser.NewWithExtensions(tc.ext)
+			parseWithParserShortTimeout(t, tc.input, p)
+			got := string(ToHTML([]byte(tc.input), parser.NewWithExtensions(tc.ext), nil))
+			if got != tc.want {
+				t.Errorf("%q: got %q, want %q", tc.input, got, tc.want)
+			}
+		})
+	}
+}
+
 // GHSA-54j2-vhqv-pjwc: codeSpan read the info string of every code span of
 // three backticks, and for a "{" with no "}" that read to the end of the
 // line, which is quadratic for a long line of such spans.
