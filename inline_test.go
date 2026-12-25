@@ -1560,6 +1560,122 @@ This uses footnote C.[^C]
 	doTestsInlineParam(t, tests, TestParams{extensions: parser.Footnotes})
 }
 
+// A footnote with more than one block can have a table and refer to other
+// footnotes, as the rest of the document can.
+func TestFootnoteBlocks(t *testing.T) {
+	doTestsInlineParam(t, []string{
+		`Prices.[^1]
+
+[^1]: Per month:
+
+    | Plan | Price |
+    | ---- | ----- |
+    | Pro  | *10*  |
+`,
+		`<p>Prices.<sup class="footnote-ref" id="fnref:1"><a href="#fn:1">1</a></sup></p>
+
+<div class="footnotes">
+
+<hr />
+
+<ol>
+<li id="fn:1"><p>Per month:</p>
+
+<table>
+<thead>
+<tr>
+<th>Plan</th>
+<th>Price</th>
+</tr>
+</thead>
+
+<tbody>
+<tr>
+<td>Pro</td>
+<td><em>10</em></td>
+</tr>
+</tbody>
+</table>
+</li>
+</ol>
+
+</div>
+`,
+
+		`One[^1] and two.[^2]
+
+[^1]: First
+
+    See also.[^a]
+
+[^2]: Second.[^b]
+
+[^a]: Note a
+
+    - item[^c]
+
+[^b]: Note b
+
+[^c]: Note c
+`,
+		`<p>One<sup class="footnote-ref" id="fnref:1"><a href="#fn:1">1</a></sup> and two.<sup class="footnote-ref" id="fnref:2"><a href="#fn:2">2</a></sup></p>
+
+<div class="footnotes">
+
+<hr />
+
+<ol>
+<li id="fn:1"><p>First</p>
+
+<p>See also.<sup class="footnote-ref" id="fnref:a"><a href="#fn:a">3</a></sup></p></li>
+
+<li id="fn:2">Second.<sup class="footnote-ref" id="fnref:b"><a href="#fn:b">4</a></sup></li>
+
+<li id="fn:a"><p>Note a</p>
+
+<ul>
+<li>item<sup class="footnote-ref" id="fnref:c"><a href="#fn:c">5</a></sup></li>
+</ul></li>
+
+<li id="fn:b">Note b</li>
+
+<li id="fn:c">Note c</li>
+</ol>
+
+</div>
+`,
+
+		// a link that is defined in a later footnote
+		`One[^1] and two.[^2]
+
+[^1]: First
+
+    See [docs].
+
+[^2]: Second
+
+    [docs]: http://example.com/
+`,
+		`<p>One<sup class="footnote-ref" id="fnref:1"><a href="#fn:1">1</a></sup> and two.<sup class="footnote-ref" id="fnref:2"><a href="#fn:2">2</a></sup></p>
+
+<div class="footnotes">
+
+<hr />
+
+<ol>
+<li id="fn:1"><p>First</p>
+
+<p>See <a href="http://example.com/">docs</a>.</p></li>
+
+<li id="fn:2"><p>Second</p>
+</li>
+</ol>
+
+</div>
+`,
+	}, TestParams{extensions: parser.Footnotes | parser.Tables})
+}
+
 func TestInlineComments(t *testing.T) {
 	var tests = []string{
 		"Hello <!-- there ->\n",
