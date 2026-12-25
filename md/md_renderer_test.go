@@ -1429,6 +1429,24 @@ func TestRenderOrderedListMarker(t *testing.T) {
 	testRendering(t, input, "0. a\n1. b\n\n")
 }
 
+// The flags of the list make it ordered, as in HTML, also if a list that wasn't
+// parsed doesn't set them on its items.
+func TestRenderOrderedListFlagOnList(t *testing.T) {
+	newList := func(listFlags, itemFlags ast.ListType) ast.Node {
+		list := &ast.List{ListFlags: listFlags, Start: 3, Tight: true}
+		for _, s := range []string{"a", "b"} {
+			item := &ast.ListItem{ListFlags: itemFlags}
+			para := &ast.Paragraph{}
+			ast.AppendChild(para, &ast.Text{Leaf: ast.Leaf{Literal: []byte(s)}})
+			ast.AppendChild(item, para)
+			ast.AppendChild(list, item)
+		}
+		return list
+	}
+	testRendering(t, newList(ast.ListTypeOrdered, 0), "3. a\n4. b\n\n")
+	testRendering(t, newList(0, ast.ListTypeOrdered), "* a\n* b\n\n")
+}
+
 func TestRenderParagraphSeparator(t *testing.T) {
 	// the last child writing nothing doesn't make the paragraph empty
 	input := &ast.Paragraph{}

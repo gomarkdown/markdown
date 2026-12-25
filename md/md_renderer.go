@@ -534,12 +534,14 @@ func (r *Renderer) listItem(w io.Writer, node *ast.ListItem, entering bool) ast.
 		r.outs(w, "\n")
 		return ast.SkipChildren
 	}
+	list, _ := node.Parent.(*ast.List)
 	var marker string
 	if node.ListFlags&ast.ListTypeTerm != 0 {
 		marker = ""
 	} else if node.ListFlags&ast.ListTypeDefinition != 0 {
 		marker = ": "
-	} else if node.ListFlags&ast.ListTypeOrdered != 0 {
+	} else if list != nil && list.ListFlags&ast.ListTypeOrdered != 0 {
+		// as in HTML, the flags of the list decide
 		delimiter := byte('.')
 		if node.Delimiter == ')' {
 			delimiter = ')'
@@ -555,7 +557,6 @@ func (r *Renderer) listItem(w io.Writer, node *ast.ListItem, entering bool) ast.
 	if indent < listIndentSize && !isCommonMarkDoc(node) {
 		indent = listIndentSize
 	}
-	list, _ := node.Parent.(*ast.List)
 	content := r.renderBlocks(node, list != nil && list.Tight)
 	// A fence on the first line starts after the marker, and the lines in
 	// it lose only that many columns, so it must start at the indent too. So
