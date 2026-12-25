@@ -168,6 +168,30 @@ func isNestedListLine(fullLine, chunk []byte, lineCol, nestCols int) bool {
 	return false
 }
 
+// nonHRule returns the length of the suffix of data that starts at the last
+// byte on its first line that cannot be part of a trailing horizontal rule,
+// or 0 if no such byte exists. Removing list markers only shortens data from
+// the front, so while len(rest) >= nonHRule, isHRule(rest) is false.
+func nonHRule(data []byte) int {
+	end := skipUntilChar(data, 0, '\n')
+	var marker byte
+	for i := end - 1; i >= 0; i-- {
+		c := data[i]
+		if c == ' ' {
+			continue
+		}
+		if marker == 0 {
+			if c != '-' && c != '*' && c != '_' {
+				return len(data) - i
+			}
+			marker = c
+		} else if c != marker {
+			return len(data) - i
+		}
+	}
+	return 0
+}
+
 // nestedItemPrefixes skips the markers of any nested list items at the start
 // of data (each followed by spaces, as listItem skips them) and returns the
 // remaining slice, the columns skipped in total, and the columns of the first
@@ -175,9 +199,17 @@ func isNestedListLine(fullLine, chunk []byte, lineCol, nestCols int) bool {
 func nestedItemPrefixes(data []byte, startCol int) (rest []byte, totalCols, firstCols int) {
 	col := startCol
 	rest = data
-	for len(rest) > 0 && !isHRule(rest) {
+	nonRule := -1
+	// content nested deeper than maxNesting is not parsed
+	for depth := 0; depth < maxNesting && len(rest) > 0; depth++ {
 		n := itemPrefix(rest)
 		if n == 0 {
+			break
+		}
+		if nonRule < 0 {
+			nonRule = nonHRule(rest)
+		}
+		if (nonRule == 0 || len(rest) < nonRule) && isHRule(rest) {
 			break
 		}
 		n = textutil.SkipChar(rest, n, ' ')

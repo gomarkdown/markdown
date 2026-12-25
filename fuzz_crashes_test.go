@@ -557,3 +557,20 @@ func TestTablePaddingLimit(t *testing.T) {
 		t.Errorf("short rows were not padded: %q", got)
 	}
 }
+
+// Nested list markers on one line called isHRule on every marker, scanning to
+// the end of the line each time and making parsing quadratic.
+func TestNestedListMarkersLinear(t *testing.T) {
+	const n = 16 * 1024
+	for name, input := range map[string]string{
+		"dashes":       strings.Repeat("- ", n) + "a\n",
+		"asterisks":    strings.Repeat("* ", n) + "a\n",
+		"trailing hr":  strings.Repeat("- ", n) + "* * *\n",
+		"trailing nul": strings.Repeat("- ", n) + "\x00\n",
+		"nested lines": "- a\n" + strings.Repeat("  "+strings.Repeat("- ", 4096)+"b\n", 8),
+	} {
+		t.Run(name, func(t *testing.T) {
+			parseWithParserShortTimeout(t, input, parser.New())
+		})
+	}
+}
