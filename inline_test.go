@@ -902,6 +902,12 @@ func TestAutoLink(t *testing.T) {
 		"an email <some@one.com>\n",
 		"<p>an email <a href=\"mailto:some@one.com\">some@one.com</a></p>\n",
 
+		"an email <some_one@two.com>\n",
+		"<p>an email <a href=\"mailto:some_one@two.com\">some_one@two.com</a></p>\n",
+
+		"a scheme has no underscore <some_one:two@three.com>\n",
+		"<p>a scheme has no underscore <some_one:two@three.com></p>\n",
+
 		"an ftp <ftp://old.com>\n",
 		"<p>an ftp <a href=\"ftp://old.com\">ftp://old.com</a></p>\n",
 
