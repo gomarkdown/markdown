@@ -794,10 +794,16 @@ func escapeText(clean []byte, text *ast.Text) []byte {
 		case '~':
 			needsEscape = true
 		case '$':
-			// the text of an autolink is its URL, and the parser does not split
-			// it at $, so a pair in it would be math when read again
-			link, inLink := text.Parent.(*ast.Link)
-			needsEscape = inLink && bytes.Equal(text.Literal, link.Destination)
+			// the text of an autolink is its URL (without mailto:), and the
+			// parser does not split it at $, so a pair in it would be math
+			// when read again
+			if link, inLink := text.Parent.(*ast.Link); inLink {
+				dest := link.Destination
+				if rest, ok := bytes.CutPrefix(dest, []byte("mailto:")); ok {
+					dest = bytes.TrimPrefix(rest, []byte("//"))
+				}
+				needsEscape = bytes.Equal(text.Literal, link.Destination) || bytes.Equal(text.Literal, dest)
+			}
 		case '!':
 			// would turn a link that follows into an image
 			_, nextIsLink := nextNonEmptyNode(text).(*ast.Link)
