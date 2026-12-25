@@ -1006,15 +1006,7 @@ func (r *Renderer) code(w io.Writer, node *ast.Code) {
 	if r.inTableCell && r.isCommonMark(node) {
 		literal = bytes.ReplaceAll(literal, []byte("|"), []byte(`\|`))
 	}
-	// the delimiter must be longer than any backtick run in the literal because
-	// the legacy parser closes a code span at the first run at least as long
-	fenceLen := textutil.FenceLength(literal, '`')
-	// the legacy parser turns a multi-line code span with a delimiter of 3
-	// backticks into a code block
-	if fenceLen == 3 {
-		fenceLen = 4
-	}
-	fence := strings.Repeat("`", fenceLen)
+	fence := strings.Repeat("`", codeDelimiterLength(literal))
 	// padding keeps backticks at the edges from merging with the delimiter.
 	// It also protects spaces at the edges: CommonMark strips one from each end
 	// if both ends are spaces, after turning line endings into spaces, unless
@@ -1026,6 +1018,27 @@ func (r *Renderer) code(w io.Writer, node *ast.Code) {
 		padding = " "
 	}
 	r.outs(w, fence+padding+string(literal)+padding+fence)
+}
+
+// codeDelimiterLength returns the smallest length of a delimiter for a code span
+// with the given content. A code span ends at the first run of as many
+// backticks, so the content must not have a run of that length. The legacy
+// parser turns a multi-line code span with a delimiter of 3 backticks into a
+// code block, so 3 is not used.
+func codeDelimiterLength(literal []byte) int {
+	used := map[int]bool{3: true}
+	for i := 0; i < len(literal); i++ {
+		if literal[i] == '`' {
+			start := i
+			i = textutil.SkipChar(literal, i, '`')
+			used[i-start] = true
+		}
+	}
+	n := 1
+	for used[n] {
+		n++
+	}
+	return n
 }
 
 // headingIDSuffix writes " {#id}" after a heading or caption, if id is set.

@@ -405,6 +405,23 @@ func TestCodeSpan(t *testing.T) {
 		"```multiple ticks `with` ticks inside```\n",
 		"<p><code>multiple ticks `with` ticks inside</code></p>\n",
 
+		// a longer run doesn't close the span either
+		"type ` ``` ` or ` ~~~ ` first\n",
+		"<p>type <code>```</code> or <code>~~~</code> first</p>\n",
+
+		"open it with ` ```js `, not `` ` ``\n",
+		"<p>open it with <code>```js</code>, not <code>`</code></p>\n",
+
+		"`one``two` and ``one```two``\n",
+		"<p><code>one``two</code> and <code>one```two</code></p>\n",
+
+		"a `stray and ``code``\n",
+		"<p>a `stray and <code>code</code></p>\n",
+
+		// not a code block, because the first line can't open a fence
+		"``` a ````\ncode\n```\n",
+		"<p><code>a ````\ncode\n</code></p>\n",
+
 		"`@param {(string|number)} n`",
 		"<p><code>@param {(string|number)} n</code></p>\n",
 	}

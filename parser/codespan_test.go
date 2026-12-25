@@ -8,21 +8,20 @@ import (
 	"github.com/gomarkdown/markdown/internal/textutil"
 )
 
-// TestCodeSpanClosersMatchReference walks random inputs the way Inline
-// does, one byte at a time, and also in random order to defeat the cache,
-// checking that the memoised closer table agrees with codeSpanEnd.
-func TestCodeSpanClosersMatchReference(t *testing.T) {
+// TestCodeSpanIndexMatchesReference walks random inputs the way Inline
+// does, one byte at a time, and also in random order to defeat the index,
+// checking that it agrees with codeSpanEnd.
+func TestCodeSpanIndexMatchesReference(t *testing.T) {
 	alphabet := []byte("```` a\n")
 	rng := rand.New(rand.NewSource(1))
 	check := func(p *Parser, data []byte, off int) {
 		if data[off] != '`' {
 			return
 		}
-		nb, closers := p.codeSpanClosers(data, off)
+		nb, got := p.codeSpans.closer(data, off)
 		if wantNb := textutil.SkipChar(data, off, '`') - off; nb != wantNb {
 			t.Fatalf("%q at %d: got run length %d, want %d", data, off, nb, wantNb)
 		}
-		got := closers[nb]
 		want := codeSpanEnd(data[off:])
 		if want != 0 {
 			want += off
@@ -43,6 +42,19 @@ func TestCodeSpanClosersMatchReference(t *testing.T) {
 		for i := 0; i < len(data); i++ {
 			check(p, data, rng.Intn(len(data)))
 		}
+	}
+}
+
+// Runs of different lengths that never close must not each cause a scan of
+// the rest of the input.
+func BenchmarkInlineBacktickRunsWithoutCloser(b *testing.B) {
+	var input strings.Builder
+	for n := 1; n < 500; n++ {
+		input.WriteString(strings.Repeat("`", n) + " a ")
+	}
+	b.ReportAllocs()
+	for i := 0; i < b.N; i++ {
+		New().Parse([]byte(input.String()))
 	}
 }
 
