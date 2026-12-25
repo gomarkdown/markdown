@@ -128,9 +128,8 @@ func (r *Renderer) emphasisChar(node ast.Node) string {
 	}
 	run := emphasisRun(node)
 	if len(run) == 1 {
-		c := r.nestedEmphasisChar(node)
-		r.emphasisChars[node] = c
-		return c
+		r.setNestedEmphasisChars(node)
+		return r.emphasisChars[node]
 	}
 	// Alternate starting with *, so that with an odd number of nodes both
 	// ends are * and work next to any text. With an even number one end gets
@@ -152,41 +151,50 @@ func (r *Renderer) emphasisChar(node ast.Node) string {
 	return r.emphasisChars[node]
 }
 
-// nestedEmphasisChar is the delimiter of an emphasis node with no adjacent
+// setNestedEmphasisChars sets the delimiter of an emphasis node with no adjacent
 // emphasis siblings: _ for emphasis or strong that is all the content of
 // emphasis written with *, so the delimiters don't merge. Strong keeps * when
 // a word touches its parent or the emphasis stacked around it (insideWord):
 // foo***bar***baz only opens as one *** run.
-func (r *Renderer) nestedEmphasisChar(node ast.Node) string {
+//
+// It also sets the delimiters of the emphasis stacked inside node, since
+// looking at the whole stack from each of its nodes would be quadratic.
+func (r *Renderer) setNestedEmphasisChars(node ast.Node) {
 	parent := node.GetParent()
-	switch parent.(type) {
-	case *ast.Emph, *ast.Strong:
-	default:
-		return "*"
+	if !isEmphasis(parent) || soleChild(parent) != node {
+		r.emphasisChars[node] = "*"
+		return
 	}
-	if _, ok := node.(*ast.Strong); ok && insideWord(parent) {
-		return "*"
+	char := r.emphasisChar(parent)
+	if _, ok := r.emphasisChars[node]; ok {
+		return // set together with parent
 	}
-	for _, child := range parent.GetChildren() {
-		if text, ok := child.(*ast.Text); ok && len(text.Literal) == 0 {
-			continue
-		}
-		if child != node {
-			return "*"
-		}
-	}
+	inWord := insideWord(parent)
 	// Alternating with _ breaks at four levels of strong: in **__**__x the
 	// second ** can also close, and closes the first. In CommonMark ****x**** is
 	// strong in strong, so write such a stack as one run of *. Shallower stacks
 	// keep alternating: a longer run changes how the rule of 3 pairs it with
 	// delimiters around it.
-	if isStrong(node) && isStrong(parent) && r.isCommonMark(node) && strongStackDepth(node) >= 4 {
-		return "*"
+	deep := isStrong(parent) && r.isDeepStrongStack(parent)
+	for isEmphasis(node) {
+		if isStrong(node) && !isStrong(parent) {
+			deep = r.isDeepStrongStack(node)
+		}
+		switch {
+		case isStrong(node) && (inWord || deep && isStrong(parent)), char == "_":
+			char = "*"
+		default:
+			char = "_"
+		}
+		r.emphasisChars[node] = char
+		parent, node = node, soleChild(node)
 	}
-	if r.emphasisChar(parent) == "*" {
-		return "_"
-	}
-	return "*"
+}
+
+// isDeepStrongStack reports whether node is in a stack of four or more strong
+// nodes in a CommonMark document.
+func (r *Renderer) isDeepStrongStack(node ast.Node) bool {
+	return strongStackDepth(node) >= 4 && r.isCommonMark(node)
 }
 
 func isStrong(node ast.Node) bool {
