@@ -120,7 +120,6 @@ definitions at the end of the document instead of inline.
 The output is a normalized form of the input: the lines of a paragraph are
 joined, emphasis is written with `*`, headings with `#` and code blocks with
 fences. A few things don't round-trip: whitespace that HTML ignores anyway,
-the leading `.` of a code block's info string (`{.go}` is written as `go`),
 and emphasis nested three levels deep with punctuation next to the
 delimiters.
 
