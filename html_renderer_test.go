@@ -404,6 +404,14 @@ func TestAfterBlockAttributes(t *testing.T) {
 
 		"{: data-line=\"1\"}\n## foo\n",
 		"<h2 data-line=\"1\">foo</h2>\n",
+
+		// an IAL after a table belongs to the table, as a prefix
+		// attribute list does, not to its last cell
+		"|a|\n|-|\n|1|\n{: .tbl #tid}\n",
+		"<table id=\"tid\" class=\"tbl\">\n<thead>\n<tr>\n<th>a</th>\n</tr>\n</thead>\n\n<tbody>\n<tr>\n<td>1</td>\n</tr>\n</tbody>\n</table>\n",
+
+		"{: .wide}\n|a|\n|-|\n|1|\n\n{: .tbl}\n",
+		"<table class=\"wide tbl\">\n<thead>\n<tr>\n<th>a</th>\n</tr>\n</thead>\n\n<tbody>\n<tr>\n<td>1</td>\n</tr>\n</tbody>\n</table>\n",
 	}
 	params := TestParams{
 		extensions: parser.CommonExtensions | parser.Attributes,
