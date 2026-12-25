@@ -20,6 +20,15 @@ func (r *Renderer) RenderHeader(w io.Writer, doc ast.Node) {
 	r.footnoteFirstRef = nil
 	root, ok := doc.(*ast.Document)
 	r.commonMark = ok && root.CommonMark
+	if ok {
+		// Not for other nodes: they can be parts of one document that are
+		// rendered one by one.
+		r.documentMatter = ast.DocumentMatterNone
+		r.lastOutputLen = 0
+		if r.sr != nil {
+			r.sr.inSingleQuote, r.sr.inDoubleQuote = false, false
+		}
+	}
 	r.writeDocumentHeader(w)
 	if r.Opts.Flags&TOC != 0 {
 		r.writeTOC(w, doc)
