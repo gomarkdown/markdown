@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/gomarkdown/markdown/ast"
 	"github.com/gomarkdown/markdown/parser"
 )
 
@@ -48,6 +49,18 @@ func TestTableCaptionRequiresMmark(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestCaptionedTableParents(t *testing.T) {
+	doc := parser.NewWithExtensions(parser.CommonExtensions | parser.Mmark).Parse([]byte("| a |\n|---|\n| 1 |\nTable: one\n"))
+	ast.WalkFunc(doc, func(node ast.Node, entering bool) ast.WalkStatus {
+		for _, child := range node.GetChildren() {
+			if entering && child.GetParent() != node {
+				t.Errorf("wrong parent of %T", child)
+			}
+		}
+		return ast.GoToNext
+	})
 }
 
 func TestCaptionHardLineBreak(t *testing.T) {
