@@ -49,7 +49,7 @@ func (r *Renderer) listEnter(w io.Writer, nodeData *ast.List) {
 	}
 
 	if nodeData.ListFlags&ast.ListTypeOrdered != 0 {
-		if nodeData.Start > 0 {
+		if nodeData.Start > 0 || nodeData.ListFlags&ast.ListStartSet != 0 {
 			attrs = append(attrs, fmt.Sprintf(`start="%d"`, nodeData.Start))
 		}
 	}
