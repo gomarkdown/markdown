@@ -340,6 +340,8 @@ func (p *Parser) Parse(input []byte) ast.Node {
 		p.parseRefsToAST()
 	}
 
+	p.setTextHeadingIDs()
+
 	// A non-empty block-attribute id replaces the generated heading id and
 	// occupies an auto-id slot. An empty {#} does not.
 	heads := p.allHeadingsWithAutoID

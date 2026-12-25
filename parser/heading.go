@@ -2,6 +2,7 @@ package parser
 
 import (
 	"bytes"
+	"strconv"
 	"unicode"
 
 	"github.com/gomarkdown/markdown/ast"
@@ -21,7 +22,7 @@ func sanitizeHeadingID(text string) string {
 		switch {
 		case r == '\u200c' || r == '\u200d':
 			// skip
-		case unicode.IsLetter(r) || unicode.IsNumber(r) || unicode.IsMark(r):
+		case isHeadingIDChar(r):
 			if futureDash && len(anchorName) > 0 {
 				anchorName = append(anchorName, '-')
 			}
@@ -134,6 +135,62 @@ func (p *Parser) setHeadingID(block *ast.Heading, id string, text []byte) {
 func (p *Parser) autoHeadingID(block *ast.Heading, text []byte) {
 	block.HeadingID = sanitizeHeadingID(string(text))
 	p.allHeadingsWithAutoID = append(p.allHeadingsWithAutoID, block)
+}
+
+// isHeadingIDChar reports whether r is kept in a heading id.
+func isHeadingIDChar(r rune) bool {
+	return unicode.IsLetter(r) || unicode.IsNumber(r) || unicode.IsMark(r)
+}
+
+// setTextHeadingIDs makes the automatic id of a heading with a link, an image
+// or inline HTML come from the text of the heading, as the ids of other
+// headings do. The id was made from the markup before the inline parse, so a
+// link target, a reference label or a tag became part of it. A footnote
+// reference contributes its number. A heading with no text keeps its id.
+func (p *Parser) setTextHeadingIDs() {
+	for _, h := range p.allHeadingsWithAutoID {
+		var text []byte
+		markup := false
+		ast.WalkFunc(h, func(node ast.Node, entering bool) ast.WalkStatus {
+			if !entering {
+				return ast.GoToNext
+			}
+			switch n := node.(type) {
+			case *ast.Link:
+				if n.NoteID > 0 {
+					text = strconv.AppendInt(append(text, ' '), int64(n.NoteID), 10)
+					return ast.SkipChildren
+				}
+				markup = true
+			case *ast.Image:
+				markup = true
+			case *ast.HTMLSpan:
+				// "<10 km/h>" is not a tag and the page shows it: it is text
+				if lit := n.Literal; len(lit) > 1 && (lit[1] == '/' || lit[1] == '!' || lit[1] == '?' || unicode.IsLetter(rune(lit[1]))) {
+					markup = true
+				} else {
+					text = append(text, lit...)
+				}
+			case *ast.Text, *ast.Code, *ast.Subscript, *ast.Superscript, *ast.Math:
+				text = append(text, node.AsLeaf().Literal...)
+			case *ast.NonBlockingSpace:
+				text = append(text, ' ')
+			case *ast.Citation:
+				for _, dest := range n.Destination {
+					text = append(append(text, ' '), dest...)
+				}
+			case *ast.CrossReference:
+				text = append(append(text, ' '), n.Destination...)
+			case *ast.Callout:
+				text = append(text, n.ID...)
+			}
+			return ast.GoToNext
+		})
+		// sanitizeHeadingID returns "empty" for text with no letter, number or mark
+		if markup && bytes.IndexFunc(text, isHeadingIDChar) >= 0 {
+			h.HeadingID = sanitizeHeadingID(string(text))
+		}
+	}
 }
 
 func (p *Parser) prefixHeading(data []byte) int {
