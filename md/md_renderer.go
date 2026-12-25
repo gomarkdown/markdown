@@ -999,8 +999,9 @@ func (r *Renderer) heading(w io.Writer, node *ast.Heading, entering bool) ast.Wa
 		r.outs(w, "\n")
 		return ast.SkipChildren
 	}
-	// a # heading can't span lines; CommonMark has multi-line setext headings
-	if bytes.IndexByte(content, '\n') >= 0 && node.Level <= 2 && node.HeadingID == "" {
+	// a # heading can't span lines; CommonMark has multi-line setext headings,
+	// where an id is an automatic one that isn't written
+	if bytes.IndexByte(content, '\n') >= 0 && node.Level <= 2 && (node.HeadingID == "" || isCommonMarkDoc(node)) {
 		underline := "==="
 		if node.Level == 2 {
 			underline = "---"
