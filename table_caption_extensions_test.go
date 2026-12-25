@@ -1,6 +1,7 @@
 package markdown
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/gomarkdown/markdown/parser"
@@ -20,8 +21,8 @@ func TestTableCaptionRequiresMmark(t *testing.T) {
 	cases := []struct {
 		name, caption, plain, special string
 	}{
-		{"text", "Table: caption\n", "<p>Table: caption</p>\n", "<figure>\n" + tableHTML + "<figcaption>caption\n</figcaption>\n</figure>\n"},
-		{"ID and inline markup", "Table: *caption* {#table-id}\n", "<p>Table: <em>caption</em> {#table-id}</p>\n", "<figure id=\"table-id\">\n" + tableHTML + "<figcaption><em>caption</em> </figcaption>\n</figure>\n"},
+		{"text", "Table: caption\n", "<p>Table: caption</p>\n", "<figure>\n" + tableHTML + "<figcaption>caption</figcaption>\n</figure>\n"},
+		{"ID and inline markup", "Table: *caption* {#table-id}\n", "<p>Table: <em>caption</em> {#table-id}</p>\n", "<figure id=\"table-id\">\n" + tableHTML + "<figcaption><em>caption</em></figcaption>\n</figure>\n"},
 	}
 	for _, config := range configs {
 		t.Run(config.name, func(t *testing.T) {
@@ -46,5 +47,20 @@ func TestTableCaptionRequiresMmark(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestCaptionHardLineBreak(t *testing.T) {
+	for _, tc := range []struct{ input, caption string }{
+		{"| a |\n|---|\n| 1 |\nTable: one\ntwo\n\nAfter\n", "one<br>\ntwo"},
+		{"| a |\n|---|\n| 1 |\nTable: one {#id}\n\nAfter\n", "one"},
+		{"```\nx\n```\nFigure: one\n\nAfter\n", "one"},
+		{"> x\n\nQuote: one\n\nAfter\n", "one"},
+		{"!---\nx\n!---\nFigure: one\n\nAfter\n", "one"},
+	} {
+		got := runMarkdown(tc.input, TestParams{extensions: parser.CommonExtensions | parser.Mmark | parser.HardLineBreak})
+		if want := "<figcaption>" + tc.caption + "</figcaption>"; !strings.Contains(got, want) {
+			t.Errorf("input %q: got %q, want it to contain %q", tc.input, got, want)
+		}
 	}
 }

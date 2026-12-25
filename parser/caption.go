@@ -17,10 +17,11 @@ func parseCaption(data, prefix []byte) ([]byte, string, int) {
 
 	id, start := captionID(data)
 	if id != "" {
-		return data[:start], id, end + j
+		data = data[:start]
 	}
 
-	return data, "", end + j
+	// as in a paragraph, the newline at the end is not a line break
+	return bytes.TrimRight(data, " \t\n"), id, end + j
 }
 
 // LinesUntilEmpty scans lines up to the first empty line.
