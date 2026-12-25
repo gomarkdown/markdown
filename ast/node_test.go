@@ -2,6 +2,8 @@ package ast
 
 import (
 	"reflect"
+	"slices"
+	"strings"
 	"testing"
 )
 
@@ -138,5 +140,88 @@ func TestSiblingLinks(t *testing.T) {
 	}
 	if got := GetNextNode(second); got != nil {
 		t.Fatalf("GetNextNode(removed) = %v, want nil", got)
+	}
+}
+
+func TestWalkVisitorRemovesNodes(t *testing.T) {
+	// each case removes the nodes in remove while it visits the node at
+	tests := []struct{ at, remove, want string }{
+		{"a", "a", "abcde"},
+		{"b", "b", "abcde"},
+		{"e", "e", "abcde"},
+		{"b", "c", "abde"},
+		{"d", "e", "abcd"},
+		{"c", "a", "abcde"},
+		{"c", "ab", "abcde"},
+		{"c", "bc", "abcde"},
+		{"b", "bc", "abde"},
+		{"a", "abcde", "a"},
+	}
+	for _, test := range tests {
+		parent := &Paragraph{}
+		nodes := map[string]Node{}
+		for _, name := range strings.Split("abcde", "") {
+			nodes[name] = &Text{Leaf: Leaf{Literal: []byte(name)}}
+			AppendChild(parent, nodes[name])
+		}
+		visited := ""
+		WalkFunc(parent, func(n Node, entering bool) WalkStatus {
+			if n.AsLeaf() == nil {
+				return GoToNext
+			}
+			name := string(n.AsLeaf().Literal)
+			visited += name
+			if name == test.at {
+				for _, r := range strings.Split(test.remove, "") {
+					RemoveFromTree(nodes[r])
+				}
+			}
+			return GoToNext
+		})
+		if visited != test.want {
+			t.Errorf("remove %q at %q: visited %q, want %q", test.remove, test.at, visited, test.want)
+		}
+	}
+
+	// every child, the case of a document filter
+	parent := &Paragraph{}
+	for range 4 {
+		AppendChild(parent, &Text{})
+	}
+	WalkFunc(parent, func(n Node, entering bool) WalkStatus {
+		if _, ok := n.(*Text); ok {
+			RemoveFromTree(n)
+		}
+		return GoToNext
+	})
+	if left := len(parent.GetChildren()); left != 0 {
+		t.Errorf("%d children left, want 0", left)
+	}
+}
+
+func TestWalkVisitorWrapsNodes(t *testing.T) {
+	parent := &Paragraph{}
+	for _, name := range strings.Split("abc", "") {
+		AppendChild(parent, &Text{Leaf: Leaf{Literal: []byte(name)}})
+	}
+	visited := ""
+	WalkFunc(parent, func(n Node, entering bool) WalkStatus {
+		if n.AsLeaf() == nil {
+			return GoToNext
+		}
+		if visited == "" {
+			// move a and b into a new node in their place
+			wrapper := &Emph{}
+			wrapper.SetParent(parent)
+			next := GetNextNode(n)
+			AppendChild(wrapper, n)
+			AppendChild(wrapper, next)
+			parent.SetChildren(slices.Insert(parent.GetChildren(), 0, Node(wrapper)))
+		}
+		visited += string(n.AsLeaf().Literal)
+		return GoToNext
+	})
+	if visited != "ac" {
+		t.Errorf("visited %q, want %q", visited, "ac")
 	}
 }
