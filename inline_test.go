@@ -1590,6 +1590,27 @@ func TestSmartQuotesAtTextNodeEdges(t *testing.T) {
 	}
 }
 
+// An apostrophe before a decade abbreviation ('80s) is an apostrophe, as
+// SmartyPants has it: "apostrophe-digit-digit-s".
+func TestSmartDecadeApostrophe(t *testing.T) {
+	var tests = []string{
+		"the '90s music\n",
+		"<p>the &rsquo;90s music</p>\n",
+		"'80s and '00s\n",
+		"<p>&rsquo;80s and &rsquo;00s</p>\n",
+		"the '60s.\n",
+		"<p>the &rsquo;60s.</p>\n",
+		// Not a decade: a quote stays a quote.
+		"'1990s\n",
+		"<p>&lsquo;1990s</p>\n",
+		"'9s\n",
+		"<p>&lsquo;9s</p>\n",
+		"'90sx\n",
+		"<p>&lsquo;90sx</p>\n",
+	}
+	doTestsInlineParam(t, tests, TestParams{Flags: html.Smartypants})
+}
+
 func TestSmartDoubleQuotesNBSP(t *testing.T) {
 	var tests = []string{
 		"this should be normal \"quoted\" text.\n",

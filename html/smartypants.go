@@ -33,6 +33,8 @@ func byteAt(text []byte, i int) byte {
 	return text[i]
 }
 
+func isDigit(c byte) bool { return c >= '0' && c <= '9' }
+
 func tolower(c byte) byte {
 	if c >= 'A' && c <= 'Z' {
 		return c - 'A' + 'a'
@@ -104,6 +106,13 @@ func (r *SPRenderer) smartSingleQuote(out *bytes.Buffer, previousChar byte, text
 
 		if t1 == '\'' {
 			return r.smartDoubledQuote(out, previousChar, text)
+		}
+
+		// a decade abbreviation such as '80s: the apostrophe is not a quote
+		if len(text) >= 4 && isDigit(text[1]) && isDigit(text[2]) && tolower(text[3]) == 's' &&
+			(len(text) == 4 || wordBoundary(text[4])) {
+			out.WriteString("&rsquo;")
+			return 0
 		}
 
 		for _, suffix := range [...]string{"s", "t", "m", "d", "re", "ll", "ve"} {
