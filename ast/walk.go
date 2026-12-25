@@ -1,5 +1,7 @@
 package ast
 
+import "slices"
+
 // WalkStatus allows NodeVisitor to have some control over the tree traversal.
 // It is returned from NodeVisitor and different values allow Node.Walk to
 // decide which node to go to next.
@@ -24,7 +26,8 @@ type NodeVisitor interface {
 // NodeVisitorFunc casts a function to match NodeVisitor interface
 type NodeVisitorFunc func(node Node, entering bool) WalkStatus
 
-// Walk traverses tree recursively
+// Walk traverses tree recursively. The visitor can remove the node it visits,
+// or a sibling of it, with RemoveFromTree.
 func Walk(n Node, visitor NodeVisitor) WalkStatus {
 	isContainer := n.AsContainer() != nil
 	status := visitor.Visit(n, true) // entering
@@ -37,10 +40,28 @@ func Walk(n Node, visitor NodeVisitor) WalkStatus {
 	}
 	if isContainer && status != SkipChildren {
 		children := n.GetChildren()
-		for _, n := range children {
-			status = Walk(n, visitor)
+		for i := 0; i < len(children); i++ {
+			child := children[i]
+			var next Node
+			if i+1 < len(children) {
+				next = children[i+1]
+			}
+			status = Walk(child, visitor)
 			if status == Terminate {
 				return status
+			}
+			// If the visitor removed children, the ones after them moved
+			// forward in the same array. Go on after child, or where it was.
+			if left := n.GetChildren(); len(left) < len(children) && sameArray(left, children) {
+				children = left
+				if at := slices.Index(children, child); at >= 0 {
+					i = at
+				} else if at := slices.Index(children, next); at >= 0 {
+					i = at - 1
+				} else if child.GetParent() == n {
+					// removed with the next one, not moved into another node
+					i--
+				}
 			}
 		}
 	}
@@ -51,6 +72,12 @@ func Walk(n Node, visitor NodeVisitor) WalkStatus {
 		}
 	}
 	return GoToNext
+}
+
+// sameArray reports whether a and b, which isn't empty, start at the same
+// element of one array.
+func sameArray(a, b []Node) bool {
+	return cap(a) > 0 && &a[:1][0] == &b[0]
 }
 
 // Visit calls visitor function
