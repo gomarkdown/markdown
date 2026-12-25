@@ -83,17 +83,24 @@ func emphasis(p *Parser, data []byte, offset int) (int, ast.Node) {
 }
 
 // linkDestinationEnd returns the index after a link destination (a) at data[i],
-// or 0 if there isn't one or it isn't a single word.
+// or 0 if there isn't one or it isn't a single word. Parentheses in it must be
+// balanced.
 func linkDestinationEnd(data []byte, i int) int {
 	if data[i] != '(' {
 		return 0
 	}
+	depth := 1
 	for i++; i < len(data) && !IsSpace(data[i]); i++ {
 		switch data[i] {
-		case '(', '[':
+		case '[':
 			return 0
+		case '(':
+			depth++
 		case ')':
-			return i + 1
+			depth--
+			if depth == 0 {
+				return i + 1
+			}
 		}
 	}
 	return 0
