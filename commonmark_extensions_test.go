@@ -314,6 +314,27 @@ func TestCommonMarkTableDashHeader(t *testing.T) {
 	}
 }
 
+func TestTableDelimiterRowAlone(t *testing.T) {
+	const table = "<table>\n<tbody>\n<tr>\n<td>x</td>\n<td>y</td>\n</tr>\n</tbody>\n</table>\n"
+	tests := []struct{ input, want string }{
+		{":-|-:\n", "<p>:-|-:</p>\n"},
+		{"|-|\n\ntext\n", "<p>|-|</p>\n<p>text</p>\n"},
+		{"text\n|-|-|\n\ntext\n", "<p>text\n|-|-|</p>\n<p>text</p>\n"},
+		{"* |-|\n", "<ul>\n<li>|-|</li>\n</ul>\n"},
+		{"-|-\nx | y\n", table},
+	}
+	for _, test := range tests {
+		legacy := string(ToHTML([]byte(test.input), parser.NewWithExtensions(parser.Tables), nil))
+		if got := strings.ReplaceAll(legacy, "\n\n", "\n"); got != test.want {
+			t.Errorf("legacy %q\nwant:\n%s\ngot:\n%s", test.input, test.want, got)
+		}
+		commonMark := commonMarkExtHTML(test.input, parser.Tables)
+		if got := strings.ReplaceAll(commonMark, "\n\n", "\n"); got != test.want {
+			t.Errorf("CommonMark %q\nwant:\n%s\ngot:\n%s", test.input, test.want, got)
+		}
+	}
+}
+
 func TestCommonMarkTableDashesRoundTrip(t *testing.T) {
 	tests := []string{
 		"|---|---|\n|\\---|---|\n|x|y|\n",

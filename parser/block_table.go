@@ -256,7 +256,20 @@ func (p *Parser) tableStart(data []byte) (header []byte, size int, columns []ast
 	}
 
 	size, columns = p.tableDelimiter(data, i, colCount)
+	if header == nil && size > 0 && !p.startsWithTableRow(data[size:]) {
+		// Only a delimiter row is text, which an empty table would drop.
+		return nil, 0, nil
+	}
 	return header, size, columns
+}
+
+// startsWithTableRow reports whether the line at data is a row of a table body.
+func (p *Parser) startsWithTableRow(data []byte) bool {
+	if len(data) == 0 {
+		return false
+	}
+	pipes := bytes.Count(data[:skipUntilChar(data, 0, '\n')], []byte("|"))
+	return !p.tableRowEnds(data, pipes)
 }
 
 // tableDelimiter parses the delimiter row at data[i:], which must have
