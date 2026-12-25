@@ -116,8 +116,16 @@ func (p *Parser) tableRow(data []byte, columns []ast.CellAlignFlags, header bool
 		}
 	}
 
-	// pad it out with empty columns to get the right number
-	for ; col < len(columns) && p.padCell(); col++ {
+	// pad it out with empty columns to get the right number, leaving out the
+	// columns a colspan already covers
+	for ; col < len(columns); col++ {
+		if colspans > 0 {
+			colspans--
+			continue
+		}
+		if !p.padCell() {
+			break
+		}
 		block := &ast.TableCell{
 			IsHeader: header,
 			Align:    columns[col],
