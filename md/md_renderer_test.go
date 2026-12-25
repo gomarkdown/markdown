@@ -107,6 +107,31 @@ func TestRenderTextEscaping(t *testing.T) {
 	testSameHTML(t, parser.NewCommonMark, source)
 }
 
+func TestRenderLeadingColonInParagraph(t *testing.T) {
+	for _, source := range []string{
+		"\\: def\n",
+		"\\: def tail\n",
+		"x\n\n\\: def\n",
+		"> \\: def\n",
+		"- item\n\n  \\: def\n",
+		"\\: def\n: real\n",
+		"\\: def\n\nnext\n",
+	} {
+		t.Run(source, func(t *testing.T) {
+			testSameHTML(t, testLegacyParser, source)
+		})
+	}
+
+	// A colon without following whitespace is not a definition list item.
+	if got := testSameHTML(t, testLegacyParser, "\\:def\n"); got != ":def\n\n" {
+		t.Errorf("rendered %q as %q, want %q", "\\:def\n", got, ":def\n\n")
+	}
+	// CommonMark has no DefinitionLists extension, so it is left as text.
+	if got := testSameHTML(t, parser.NewCommonMark, "\\: def\n"); got != ": def\n\n" {
+		t.Errorf("CommonMark rendered %q as %q, want %q", "\\: def\n", got, ": def\n\n")
+	}
+}
+
 func TestRenderStrong(t *testing.T) {
 	var input ast.Node = &ast.Strong{}
 	ast.AppendChild(input, &ast.Text{Leaf: ast.Leaf{Literal: []byte(string("Hello"))}})
