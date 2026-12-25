@@ -723,6 +723,45 @@ func TestHeadingIDsDoNotCarryAcrossDocuments(t *testing.T) {
 	}
 }
 
+// A renderer that already rendered a document gives the same output for the
+// next one as a new renderer.
+func TestRendererStateDoesNotCarryAcrossDocuments(t *testing.T) {
+	render := func(r *html.Renderer, input string) string {
+		p := parser.NewWithExtensions(parser.CommonExtensions | parser.Mmark)
+		return string(ToHTML([]byte(input), p, r))
+	}
+	for _, tc := range []struct{ name, first, second string }{
+		{"matter", "{mainmatter}\n\none\n", "two\n"},
+		{"matter twice", "{mainmatter}\n\none\n", "{mainmatter}\n\ntwo\n"},
+		{"double quotes", "\"one\n", "edit (\".profile\") first\n"},
+		{"single quotes", "'one\n", "edit ('.profile') first\n"},
+		{"newline at the start", "one\n", "# two\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			opts := html.RendererOptions{Flags: html.CommonFlags}
+			want := render(html.NewRenderer(opts), tc.second)
+			r := html.NewRenderer(opts)
+			render(r, tc.first)
+			if got := render(r, tc.second); got != want {
+				t.Errorf("after %q:\n got: %q\nwant: %q", tc.first, got, want)
+			}
+		})
+	}
+}
+
+// Nodes rendered one by one with the same renderer still follow each other.
+func TestRenderNodesOneByOne(t *testing.T) {
+	doc := parser.New().Parse([]byte("\"*a*\"\n"))
+	r := html.NewRenderer(html.RendererOptions{Flags: html.CommonFlags})
+	var got []byte
+	for _, node := range doc.GetChildren()[0].GetChildren() {
+		got = append(got, Render(node, r)...)
+	}
+	if want := "&ldquo;<em>a</em>&rdquo;"; string(got) != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
 // Heading text with combining marks (Mn/Mc): Devanagari matras and virama,
 // Thai vowel signs, Arabic shadda and fatha, decomposed Latin.
 func TestAutoHeadingIDKeepsCombiningMarks(t *testing.T) {
