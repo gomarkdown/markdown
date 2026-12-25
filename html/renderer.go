@@ -414,7 +414,8 @@ func (r *Renderer) RenderNode(w io.Writer, node ast.Node, entering bool) ast.Wal
 		EscapeHTML(w, node.Literal)
 		r.Outs(w, `\)</span>`)
 	case *ast.MathBlock:
-		r.OutOneOf(w, entering, `<p><span class="math display">\[`, `\]</span></p>`)
+		tag := TagWithAttributes("<p", r.blockAttrs(node))
+		r.OutOneOf(w, entering, tag+`<span class="math display">\[`, `\]</span></p>`)
 		if entering {
 			EscapeHTML(w, node.Literal)
 		}
