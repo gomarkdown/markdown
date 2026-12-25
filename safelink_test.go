@@ -2,6 +2,7 @@ package markdown
 
 import (
 	"net/url"
+	"strings"
 	"testing"
 
 	"github.com/gomarkdown/markdown/html"
@@ -59,6 +60,21 @@ func TestSafelinkOverrideSeesOutputURL(t *testing.T) {
 	for _, tc := range tests {
 		if got := renderHTML(tc.input, html.Safelink, false, allowTrusted); got != tc.want {
 			t.Errorf("input %q\n got %q\nwant %q", tc.input, got, tc.want)
+		}
+	}
+}
+
+// A footnote's name isn't a URL, and its reference isn't one of the document's
+// links.
+func TestFootnoteReferenceWithLinkFlags(t *testing.T) {
+	input := "a[^fn:1] b[^2] [c](foo:bar)\n\n[^fn:1]: x\n[^2]: y\n"
+	want := "<p>a<sup class=\"footnote-ref\" id=\"fnref:fn-1\"><a href=\"#fn:fn-1\">1</a></sup>" +
+		" b<sup class=\"footnote-ref\" id=\"fnref:2\"><a href=\"#fn:2\">2</a></sup> <tt>c</tt></p>\n"
+	for _, flags := range []html.Flags{html.Safelink, html.SkipLinks} {
+		p := parser.NewWithExtensions(parser.Footnotes)
+		got := string(ToHTML([]byte(input), p, html.NewRenderer(html.RendererOptions{Flags: flags})))
+		if !strings.HasPrefix(got, want) {
+			t.Errorf("flags %d\n got %q\nwant prefix %q", flags, got, want)
 		}
 	}
 }
