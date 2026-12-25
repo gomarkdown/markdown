@@ -695,7 +695,7 @@ func isAtLineStart(text *ast.Text) bool {
 
 // blockMarkerIndex returns the index of the character to escape so that text at
 // the start of a line doesn't start a block, or -1 if there's no such character.
-func blockMarkerIndex(text []byte, commonMark bool) int {
+func blockMarkerIndex(text []byte, commonMark bool, next byte) int {
 	i := textutil.SkipChar(text, 0, ' ')
 	if i == len(text) {
 		return -1
@@ -708,6 +708,23 @@ func blockMarkerIndex(text []byte, commonMark bool) int {
 		// a list item or a setext heading underline or a horizontal rule
 		if first+1 == len(text) || text[first+1] == ' ' || len(bytes.Trim(text[first:], string(c)+" ")) == 0 {
 			return first
+		}
+		return -1
+	case ':':
+		// a definition list item; dliPrefix only matches a leading colon
+		// followed by a space or tab, and CommonMark has no DefinitionLists.
+		// The parser splits escaped punctuation into its own Text node, so the
+		// following byte can be in the next sibling.
+		if !commonMark && first == 0 {
+			after := next
+			if first+1 < len(text) {
+				after = text[first+1]
+			}
+			// cleanWithoutTrim joins a newline in a legacy Text node to a
+			// space, so treat \n and \r like whitespace as well.
+			if after == ' ' || after == '\t' || after == '\n' || after == '\r' {
+				return first
+			}
 		}
 		return -1
 	case '=':
@@ -777,7 +794,17 @@ func isWordChar(c byte) bool {
 func escapeText(clean []byte, text *ast.Text) []byte {
 	marker := -1
 	if isAtLineStart(text) {
-		marker = blockMarkerIndex(clean, isCommonMarkDoc(text))
+		var next byte
+		switch sibling := nextNonEmptyNode(text).(type) {
+		case *ast.Text:
+			if len(sibling.Literal) > 0 {
+				next = sibling.Literal[0]
+			}
+		case *ast.Hardbreak:
+			// md writes a legacy hard break as "  \n" after the text.
+			next = ' '
+		}
+		marker = blockMarkerIndex(clean, isCommonMarkDoc(text), next)
 	}
 	res := make([]byte, 0, len(clean))
 	last := len(clean) - 1
