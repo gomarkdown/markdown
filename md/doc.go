@@ -21,7 +21,6 @@ immediately after a link or image. These don't
 round-trip:
 
   - whitespace that HTML ignores
-  - the leading . of a code block's info string: {.go} is written as go
   - emphasis nested three levels deep with punctuation next to the delimiters
 
 # Links in the footer

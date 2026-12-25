@@ -265,6 +265,24 @@ func TestCodeBlockClassCoalescing(t *testing.T) {
 	}
 }
 
+// The dot of {.go} marks a class and isn't part of the language, except in
+// CommonMark, where the braces have no meaning.
+func TestCodeBlockLanguageDot(t *testing.T) {
+	doTestsInlineParam(t, []string{
+		"~~~{.go}\nx\n~~~\n",
+		"<pre><code class=\"language-go\">x\n</code></pre>\n",
+
+		"``` { .c++ }\nx\n```\n",
+		"<pre><code class=\"language-c++\">x\n</code></pre>\n",
+	}, TestParams{extensions: parser.FencedCode})
+
+	got := string(ToHTML([]byte("~~~.go\nx\n~~~\n"), parser.NewCommonMark(), nil))
+	want := "<pre><code class=\"language-.go\">x\n</code></pre>\n"
+	if got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
 func TestRenderNodeHookLinkAttrs(t *testing.T) {
 	tests := []string{
 		`[Click Me](gopher://foo.bar "Click Me")`,
