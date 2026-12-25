@@ -88,7 +88,6 @@ func link(p *Parser, data []byte, offset int) (int, ast.Node) {
 		i                               int
 		noteID                          int
 		title, link, linkID, altContent []byte
-		textHasNl                       = false
 	)
 
 	// Match ']' from the Inline() buffer table so a run of unmatched '[' is
@@ -101,7 +100,6 @@ func link(p *Parser, data []byte, offset int) (int, ast.Node) {
 	if txtE < 1 || txtE >= len(data) {
 		return 0, nil
 	}
-	textHasNl = bytes.IndexByte(data[1:txtE], '\n') >= 0
 	i = txtE + 1
 	var footnoteNode ast.Node
 
@@ -149,6 +147,11 @@ func link(p *Parser, data []byte, offset int) (int, ast.Node) {
 
 		// find the reference
 		if linkB == linkE {
+			// Nested [...] cannot match a stored reference label (GHSA-gh59-v2qj-64pw).
+			if nested && p.ReferenceOverride == nil {
+				return 0, nil
+			}
+			textHasNl := bytes.IndexByte(data[1:txtE], '\n') >= 0
 			id = referenceID(data, txtE, textHasNl, false)
 			if !textHasNl {
 				altContentConsidered = true
@@ -174,12 +177,10 @@ func link(p *Parser, data []byte, offset int) (int, ast.Node) {
 
 	// shortcut reference style link or reference or inline footnote
 	default:
-		id := referenceID(data, txtE, textHasNl, t == linkDeferredFootnote)
-
-		if t == linkInlineFootnote || t == linkDeferredFootnote {
-			footnoteNode = &ast.ListItem{}
-		}
 		if t == linkInlineFootnote {
+			textHasNl := bytes.IndexByte(data[1:txtE], '\n') >= 0
+			id := referenceID(data, txtE, textHasNl, false)
+			footnoteNode = &ast.ListItem{}
 			// create a new reference
 			noteID = len(p.notes) + 1
 
@@ -210,11 +211,17 @@ func link(p *Parser, data []byte, offset int) (int, ast.Node) {
 			title = ref.title
 		} else {
 			// Nested [...] cannot be a stored reference label (labels end at
-			// the first ']'). Skip the map lookup: it cannot match, and doing
-			// it for every nested '[' is quadratic (GHSA-85vw-wvf9-r522).
+			// the first ']'). Skip the newline scan, buffer copy, and map lookup:
+			// it cannot match, and doing them for every nested '[' is quadratic
+			// (GHSA-85vw-wvf9-r522, GHSA-gh59-v2qj-64pw).
 			// Still consult ReferenceOverride, which sees the full inner text.
 			if nested && p.ReferenceOverride == nil {
 				return 0, nil
+			}
+			textHasNl := bytes.IndexByte(data[1:txtE], '\n') >= 0
+			id := referenceID(data, txtE, textHasNl, t == linkDeferredFootnote)
+			if t == linkDeferredFootnote {
+				footnoteNode = &ast.ListItem{}
 			}
 			// find the reference with matching id
 			lr, ok := p.getRef(string(id))

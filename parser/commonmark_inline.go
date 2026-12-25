@@ -548,6 +548,9 @@ func (p *Parser) commonMarkLinkTarget(data []byte, start int, label []byte) (end
 			return
 		}
 	}
+	if len(p.refs) == 0 && p.ReferenceOverride == nil {
+		return 0, nil, nil, false
+	}
 	end = start
 	if textutil.ByteAt(data, start, '[') {
 		if close := commonMarkLabelEnd(data, start+1); close >= 0 {
@@ -557,7 +560,7 @@ func (p *Parser) commonMarkLinkTarget(data []byte, start int, label []byte) (end
 			end = close + 1
 		}
 	}
-	if utf8.RuneCount(label) > 999 || commonMarkLabel(label) == "" {
+	if len(label) > 999*utf8.UTFMax || utf8.RuneCount(label) > 999 || commonMarkLabel(label) == "" {
 		return 0, nil, nil, false
 	}
 	ref, found := p.getRef(string(label))

@@ -182,6 +182,25 @@ func TestGHSA_h7w2_xgxh_p66q_UnmatchedEmphasisBrackets(t *testing.T) {
 	parseWithShortTimeout(t, input)
 }
 
+// GHSA-gh59-v2qj-64pw: balanced nested brackets scanned data[1:txtE] for
+// newlines, built multiline referenceIDs, hashed collapsed [..][] labels, and
+// counted runes in CommonMark labels in O(n^2).
+func TestGHSA_gh59_v2qj_64pw_BalancedNestedBrackets(t *testing.T) {
+	const k = 100 * 1024
+	for name, input := range map[string]string{
+		"nested":              strings.Repeat("[", k) + strings.Repeat("]", k),
+		"nested newline":      strings.Repeat("[", k) + "\n" + strings.Repeat("]", k),
+		"nested collapsed":    strings.Repeat("[", k) + strings.Repeat("][]", k),
+		"nested with ref def": "[a]: /u\n\n" + strings.Repeat("[", k) + strings.Repeat("]", k),
+		"collapsed with ref":  "[a]: /u\n\n" + strings.Repeat("[", k) + strings.Repeat("][]", k),
+	} {
+		t.Run(name, func(t *testing.T) {
+			parseWithShortTimeout(t, input)
+			parseWithParserShortTimeout(t, input, parser.NewCommonMark())
+		})
+	}
+}
+
 // GHSA-jfg4-7rxq-3qmh: an indented kramdown-style after-block IAL with no
 // preceding block caused paragraph() to return 0 and Parser.Block to loop
 // forever.
