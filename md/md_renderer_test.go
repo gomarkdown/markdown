@@ -128,6 +128,19 @@ func TestRenderHeadingID(t *testing.T) {
 	testRendering(t, input, expected)
 }
 
+func TestRenderCommonMarkMultiLineHeadingAutoID(t *testing.T) {
+	newParser := func() *parser.Parser {
+		return parser.NewCommonMarkWithExtensions(parser.CommonMarkExtensions)
+	}
+	for _, source := range []string{
+		"one  \ntwo\n===\n",
+		"one\\\n*two*\n---\n",
+		"one <b\nclass=\"x\">two</b>\n===\n",
+	} {
+		testSameHTML(t, newParser, source)
+	}
+}
+
 func TestRenderEmph(t *testing.T) {
 	var input ast.Node = &ast.Emph{}
 	ast.AppendChild(input, &ast.Text{Leaf: ast.Leaf{Literal: []byte(string("Hello"))}})
