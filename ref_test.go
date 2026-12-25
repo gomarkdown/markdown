@@ -172,3 +172,25 @@ func BenchmarkReference(b *testing.B) {
 		}
 	}
 }
+
+// A reference label matches its definition after collapsing consecutive
+// internal whitespace to a single space, as in CommonMark mode: the
+// definition and the use may space the label differently.
+func TestReferenceLabelWhitespace(t *testing.T) {
+	doTestsParam(t, []string{
+		"[foo][a  b]\n\n[a b]: /url\n",
+		"<p><a href=\"/url\">foo</a></p>\n",
+
+		"[foo][a b]\n\n[a  b]: /url\n",
+		"<p><a href=\"/url\">foo</a></p>\n",
+
+		"[a  b]\n\n[a b]: /url\n",
+		"<p><a href=\"/url\">a  b</a></p>\n",
+
+		"[foo][a\tb]\n\n[a b]: /url\n",
+		"<p><a href=\"/url\">foo</a></p>\n",
+
+		"![foo][a  b]\n\n[a b]: /img.png\n",
+		"<p><img src=\"/img.png\" alt=\"foo\"></p>\n",
+	}, TestParams{extensions: parser.CommonExtensions})
+}
