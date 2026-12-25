@@ -3,6 +3,8 @@ package parser
 import (
 	"path"
 	"testing"
+
+	"github.com/gomarkdown/markdown/ast"
 )
 
 func TestIsInclude(t *testing.T) {
@@ -189,5 +191,57 @@ func TestIncludeAtEOFNoPanic(t *testing.T) {
 			// Must not panic.
 			p.Parse([]byte(input))
 		})
+	}
+}
+
+// The code of a code include is all of the file, whether or not the file ends
+// with a newline or has fences of its own.
+func TestCodeIncludeLiteral(t *testing.T) {
+	tests := []struct {
+		name, file, want string
+	}{
+		{"newline at the end", "a := 1\n", "a := 1\n"},
+		{"no newline at the end", "a := 1", "a := 1\n"},
+		{"fence", "# doc\n```\nx\n```\nend\n", "# doc\n```\nx\n```\nend\n"},
+		{"longer fence", "````\nx\n````", "````\nx\n````\n"},
+		{"empty", "", ""},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			p := NewWithExtensions(CommonExtensions | Includes)
+			p.Opts.ReadIncludeFn = func(from, path string, address []byte) []byte {
+				return []byte(test.file)
+			}
+			doc := p.Parse([]byte("<{{f.go}}\n\nafter\n"))
+			children := doc.GetChildren()
+			if len(children) != 2 {
+				t.Fatalf("want a code block and a paragraph, got %d blocks", len(children))
+			}
+			code, ok := children[0].(*ast.CodeBlock)
+			if !ok {
+				t.Fatalf("want a code block, got %T", children[0])
+			}
+			if string(code.Literal) != test.want {
+				t.Errorf("want %q, got %q", test.want, code.Literal)
+			}
+		})
+	}
+}
+
+// A caption after an include starts on its own line, and adding it leaves the
+// bytes after the slice that ReadIncludeFn returned alone.
+func TestIncludeCaptionNewline(t *testing.T) {
+	file := []byte("| a |\n|---|\n| b |\nthe rest of the file")
+	want := string(file)
+	p := NewWithExtensions(CommonExtensions | Includes | Mmark)
+	p.Opts.ReadIncludeFn = func(from, path string, address []byte) []byte {
+		return file[:len("| a |\n|---|\n| b |")]
+	}
+	doc := p.Parse([]byte("{{f.md}}\nTable: cap\n"))
+	if _, ok := ast.GetFirstChild(doc).(*ast.CaptionFigure); !ok {
+		t.Errorf("want a table with a caption, got %T", ast.GetFirstChild(doc))
+	}
+	if string(file) != want {
+		t.Errorf("the buffer of ReadIncludeFn changed to %q", file)
 	}
 }

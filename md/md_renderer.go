@@ -889,7 +889,7 @@ func (r *Renderer) codeBlock(w io.Writer, node *ast.CodeBlock) {
 	if strings.IndexByte(info, '`') >= 0 {
 		fenceChar = '~'
 	}
-	fenceLen := fenceLength(text, fenceChar)
+	fenceLen := textutil.FenceLength(text, fenceChar)
 	if fenceLen < 3 {
 		fenceLen = 3
 	}
@@ -900,22 +900,6 @@ func (r *Renderer) codeBlock(w io.Writer, node *ast.CodeBlock) {
 		r.outs(w, "\n")
 	}
 	r.outs(w, fence+"\n\n")
-}
-
-// fenceLength returns a fence length longer than any run of c in text.
-func fenceLength(text []byte, c byte) int {
-	fenceLen, run := 1, 0
-	for _, ch := range text {
-		if ch == c {
-			run++
-			if run >= fenceLen {
-				fenceLen = run + 1
-			}
-		} else {
-			run = 0
-		}
-	}
-	return fenceLen
 }
 
 func (r *Renderer) code(w io.Writer, node *ast.Code) {
@@ -933,7 +917,7 @@ func (r *Renderer) code(w io.Writer, node *ast.Code) {
 	}
 	// the delimiter must be longer than any backtick run in the literal because
 	// the legacy parser closes a code span at the first run at least as long
-	fenceLen := fenceLength(literal, '`')
+	fenceLen := textutil.FenceLength(literal, '`')
 	// the legacy parser turns a multi-line code span with a delimiter of 3
 	// backticks into a code block
 	if fenceLen == 3 {
