@@ -3,7 +3,20 @@ package parser
 import (
 	"strings"
 	"testing"
+	"time"
 )
+
+// Moving a table into its caption figure used to visit all the blocks before
+// it, which is quadratic for a document with many of them.
+func TestTableCaptionScaling(t *testing.T) {
+	doc := []byte(strings.Repeat("a\n\n", 100000) +
+		strings.Repeat("| a | b |\n|---|---|\n| c | d |\nTable: caption\n\n", 4000))
+	start := time.Now()
+	NewWithExtensions(CommonExtensions | Mmark).Parse(doc)
+	if elapsed := time.Since(start); elapsed > 2*time.Second {
+		t.Fatalf("parsing many tables with captions took %s; possible O(n^2) removal", elapsed)
+	}
+}
 
 func TestLinesUntilEmpty(t *testing.T) {
 	data := `Figure: foo bar bar foo
