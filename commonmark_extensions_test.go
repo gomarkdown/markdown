@@ -152,16 +152,26 @@ func TestCommonMarkTableRowWithoutPipe(t *testing.T) {
 		{"|a|b|\n|-|-|\nbar\n===\n", head + bar + "\n<tr>\n<td>===</td>\n<td></td>\n</tr>\n" + end},
 		{"|a|b|\n|-|-|\nbar\n:  definition\n", head + bar + "\n<tr>\n<td>:  definition</td>\n<td></td>\n</tr>\n" + end},
 		{"|a|b|\n|-|-|\nbar\n$$\n", head + bar + "\n<tr>\n<td>$$</td>\n<td></td>\n</tr>\n" + end},
-		// a lazy line ends the table even with a pipe
+		// tables cannot lazily continue a block quote or list item (GFM)
 		{"> |a|b|\n> |-|-|\n> |x|y|\nlazy | z\n",
 			"<blockquote>\n\n<table>\n<thead>\n<tr>\n<th>a</th>\n<th>b</th>\n</tr>\n</thead>\n\n<tbody>\n" +
-				"<tr>\n<td>x</td>\n<td>y</td>\n</tr>\n" + end + "<p>lazy | z</p>\n</blockquote>\n"},
+				"<tr>\n<td>x</td>\n<td>y</td>\n</tr>\n" + end + "</blockquote>\n<p>lazy | z</p>\n"},
 		// rows after the first keep their order
 		{"|a|b|\n|-|-|\nbar\n|x|y|\n", head + bar + "\n<tr>\n<td>x</td>\n<td>y</td>\n</tr>\n" + end},
-		// a lazy line of a quote is not a row of its table
+		// a lazy line closes the quote before it, even after a no-pipe row or delimiter starting with '-'
 		{"> |a|b|\n> |-|-|\n> |c|d|\nlazy\n",
 			"<blockquote>\n\n<table>\n<thead>\n<tr>\n<th>a</th>\n<th>b</th>\n</tr>\n</thead>\n\n<tbody>\n" +
-				"<tr>\n<td>c</td>\n<td>d</td>\n</tr>\n" + end + "<p>lazy</p>\n</blockquote>\n"},
+				"<tr>\n<td>c</td>\n<td>d</td>\n</tr>\n" + end + "</blockquote>\n<p>lazy</p>\n"},
+		{"> |a|b|\n> |-|-|\n> bar\nlazy\n",
+			"<blockquote>\n\n" + head + bar + end + "</blockquote>\n<p>lazy</p>\n"},
+		{"> a | b\n> - | -\nlazy\n",
+			"<blockquote>\n\n<table>\n<thead>\n<tr>\n<th>a</th>\n<th>b</th>\n</tr>\n</thead>\n\n<tbody>\n" + end + "</blockquote>\n<p>lazy</p>\n"},
+		{"- |a|b|\n  |-|-|\n  |c|d|\nlazy\n",
+			"<ul>\n<li>\n\n<table>\n<thead>\n<tr>\n<th>a</th>\n<th>b</th>\n</tr>\n</thead>\n\n<tbody>\n" +
+				"<tr>\n<td>c</td>\n<td>d</td>\n</tr>\n" + end + "</li>\n</ul>\n<p>lazy</p>\n"},
+		// a lazy delimiter line cannot start a table inside a block quote
+		{"> |a|b|\n|-|-|\n",
+			"<blockquote>\n<p>|a|b|\n|-|-|</p>\n</blockquote>\n"},
 	}
 	for _, test := range tests {
 		if got := commonMarkExtHTML(test.input, parser.Tables); got != test.want {

@@ -382,7 +382,7 @@ func (p *Parser) table(data []byte) int {
 		row := data[rowStart:i]
 		// If the table starts with a pipe, so do its rows, and the spaces
 		// before that pipe aren't a cell. Otherwise they are an empty one.
-		if first := skipHSpace(row, 0); data[0] == '|' && row[first] == '|' {
+		if first := skipHSpace(row, 0); data[0] == '|' && textutil.ByteAt(row, first, '|') {
 			row = row[first:]
 		}
 		p.tableRow(row, columns, false)

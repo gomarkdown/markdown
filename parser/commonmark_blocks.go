@@ -459,12 +459,30 @@ func (p *Parser) commonMarkTableStart(data []byte) (ok, hasHeader bool) {
 	if p.commonMarkExtensions&Tables == 0 {
 		return false, false
 	}
-	line, _ := commonMarkLine(data)
-	if commonMarkIndent(line) > 3 || bytes.IndexByte(line, '|') < 0 {
+	line, lineEnd := commonMarkLine(data)
+	if commonMarkIndent(line) > 3 || bytes.IndexByte(line, '|') < 0 || p.commonMarkLazy(data) {
 		return false, false
 	}
 	header, size, _ := p.tableStart(data[skipHSpace(data, 0):])
+	if size > 0 && header != nil && p.commonMarkLazy(data[lineEnd:]) {
+		return false, false
+	}
 	return size > 0, size > 0 && header != nil
+}
+
+// commonMarkTableFollows reports whether line is a delimiter row completing a
+// table whose header is header.
+func (p *Parser) commonMarkTableFollows(header, line []byte) bool {
+	if commonMarkIndent(line) > 3 || bytes.IndexByte(line, '-') < 0 {
+		return false
+	}
+	pair := make([]byte, 0, len(header)+len(line)+2)
+	pair = append(pair, header...)
+	pair = append(pair, '\n')
+	pair = append(pair, line...)
+	pair = append(pair, '\n')
+	h, size, _ := p.tableStart(pair[skipHSpace(pair, 0):])
+	return size > 0 && h != nil
 }
 
 // commonMarkTableInterrupts reports whether a table that starts at data ends
@@ -697,11 +715,13 @@ func (p *Parser) commonMarkReference(data []byte) int {
 
 // A container may omit its prefix only while its innermost paragraph is open.
 // Track that leaf while collecting the container's source for the shared block
-// pass; fenced code and HTML cannot use lazy continuation.
+// pass; fenced code, HTML, and tables cannot use lazy continuation.
 type commonMarkContinuation struct {
-	paragraph bool
-	fence     byte
-	count     int
+	paragraph   bool
+	table       bool
+	tableHeader []byte // previous paragraph line if it can be a table header
+	fence       byte
+	count       int
 	// the indentation of the fence's opening line, which its lines lose
 	fenceIndent int
 	html        int
@@ -731,7 +751,7 @@ func (s *commonMarkContinuation) literal() int {
 // quoteMark stands for a block quote in commonMarkContinuation.items.
 const quoteMark = -1
 
-func (s *commonMarkContinuation) feed(line []byte) {
+func (s *commonMarkContinuation) feed(p *Parser, line []byte) {
 	// A line indented to the content of a nested list item belongs to it, so
 	// read it as that item's parser will: in "1.  a\n\n     b" the b line is
 	// paragraph text, not an indented code block. A less indented line closes
@@ -776,10 +796,20 @@ func (s *commonMarkContinuation) feed(line []byte) {
 		cur := commonMarkDedent(rest, restBase)
 		_, isItem := commonMarkListPrefix(cur)
 		if n == len(s.items) || !s.paragraph || isItem || commonMarkInterrupts(cur) {
+			if n < len(s.items) {
+				s.table = false
+				s.tableHeader = nil
+			}
 			open = open && n == len(s.items)
 			s.items = s.items[:n]
 			line, base = commonMarkDedent(rest, restBase), restBase
 		}
+	}
+	if s.fence == 0 && s.html == 0 && p.commonMarkExtensions&Tables != 0 && s.tableHeader != nil && p.commonMarkTableFollows(s.tableHeader, line) {
+		s.table = true
+		s.paragraph = false
+		s.tableHeader = nil
+		return
 	}
 	nonThematic := commonMarkNonThematic(line)
 	// content nested deeper than maxNesting is not parsed
@@ -789,6 +819,8 @@ func (s *commonMarkContinuation) feed(line []byte) {
 			if s.fence == 0 && s.html == 0 && len(s.items) < maxNesting {
 				s.items = append(s.items, quoteMark)
 				base = 0
+				s.table = false
+				s.tableHeader = nil
 			}
 			continue
 		}
@@ -803,6 +835,8 @@ func (s *commonMarkContinuation) feed(line []byte) {
 				base += m.width
 				s.items = append(s.items, base)
 				s.emptyItem = commonMarkBlank(m.content)
+				s.table = false
+				s.tableHeader = nil
 			}
 			line = m.content
 			continue
@@ -815,6 +849,7 @@ func (s *commonMarkContinuation) feed(line []byte) {
 			s.fence = 0
 		}
 		s.paragraph = false
+		s.tableHeader = nil
 		return
 	}
 	if s.html != 0 {
@@ -822,15 +857,24 @@ func (s *commonMarkContinuation) feed(line []byte) {
 			s.html = 0
 		}
 		s.paragraph = false
+		s.tableHeader = nil
 		return
+	}
+	if s.table {
+		if !commonMarkBlank(line) && commonMarkIndent(line) < 4 && !commonMarkStartsBlock(line) {
+			return
+		}
+		s.table = false
 	}
 	if commonMarkBlank(line) {
 		s.paragraph = false
+		s.tableHeader = nil
 		return
 	}
 	if marker, count, indent, _ := commonMarkFence(line); marker != 0 {
 		s.fence, s.count, s.fenceIndent = marker, count, indent
 		s.paragraph = false
+		s.tableHeader = nil
 		return
 	}
 	if kind, closer := commonMarkHTMLStart(line); kind > 0 && (!s.paragraph || kind < 7) {
@@ -838,16 +882,31 @@ func (s *commonMarkContinuation) feed(line []byte) {
 			s.html, s.closer = kind, closer
 		}
 		s.paragraph = false
+		s.tableHeader = nil
 		return
 	}
 	if level, _ := commonMarkHeading(line); level > 0 || commonMarkThematic(line) || s.paragraph && commonMarkSetext(line) > 0 {
 		s.paragraph = false
+		s.tableHeader = nil
 		return
 	}
 	if !s.paragraph && commonMarkIndent(line) >= 4 {
+		s.tableHeader = nil
 		return
 	}
+	if !s.paragraph && p.commonMarkExtensions&Tables != 0 && commonMarkIndent(line) <= 3 && bytes.IndexByte(line, '|') >= 0 && bytes.IndexByte(line, '-') >= 0 {
+		if ok, _ := p.commonMarkTableStart(line); ok {
+			s.table = true
+			s.tableHeader = nil
+			return
+		}
+	}
 	s.paragraph = true
+	if p.commonMarkExtensions&Tables != 0 && commonMarkIndent(line) <= 3 && bytes.IndexByte(line, '|') >= 0 {
+		s.tableHeader = line
+	} else {
+		s.tableHeader = nil
+	}
 }
 
 func (p *Parser) commonMarkQuote(data []byte) int {
@@ -867,7 +926,7 @@ func (p *Parser) commonMarkQuote(data []byte) int {
 			if !lazy {
 				line = commonMarkExpandTabs(line, column, state.paragraph, state.items, state.literal())
 			}
-			state.feed(line)
+			state.feed(p, line)
 		} else if _, isItem := commonMarkListPrefix(line); !state.paragraph || commonMarkBlank(line) || isItem && !lazy || commonMarkInterrupts(line) {
 			// Without its marker the line closes the quote, so a list
 			// marker on it starts a list instead of interrupting the
@@ -917,7 +976,7 @@ func (p *Parser) commonMarkList(data []byte, first commonMarkListMarker) int {
 		work.Write(m.content)
 		work.WriteByte('\n')
 		var state commonMarkContinuation
-		state.feed(m.content)
+		state.feed(p, m.content)
 		i += end
 		blankStart := -1
 		betweenItems := false
@@ -935,7 +994,7 @@ func (p *Parser) commonMarkList(data []byte, first commonMarkListMarker) int {
 				// content, as in fenced code
 				work.Write(commonMarkExpandTabs(commonMarkDedent(line, m.width), m.width, false, state.items, state.literal()))
 				work.WriteByte('\n')
-				state.feed(nil)
+				state.feed(p, nil)
 				i += end
 				continue
 			}
@@ -948,7 +1007,7 @@ func (p *Parser) commonMarkList(data []byte, first commonMarkListMarker) int {
 				}
 				work.Write(content)
 				work.WriteByte('\n')
-				state.feed(content)
+				state.feed(p, content)
 				hasContent = true
 				blankStart = -1
 				i += end
