@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gomarkdown/markdown"
 	"github.com/gomarkdown/markdown/ast"
@@ -1504,4 +1505,20 @@ func TestRenderListItemStartingWithList(t *testing.T) {
 	}
 	testSameHTML(t, testLegacyParser, "term\n: - a\n  - b\n")
 	testRendering(t, testLegacyParser().Parse([]byte("- - a\n  - b\n- c\n")), "-   * a\n    * b\n- c\n\n")
+}
+
+// Every image used to look for the document from its own node, which is
+// quadratic for nested images.
+func TestNestedImagesScaling(t *testing.T) {
+	const n = 100000
+	source := strings.Repeat("![", n) + "x" + strings.Repeat("](a)", n)
+	doc := parser.NewCommonMark().Parse([]byte(source))
+	start := time.Now()
+	got := string(markdown.Render(doc, NewRenderer()))
+	if elapsed := time.Since(start); elapsed > 2*time.Second {
+		t.Fatalf("rendering nested images took %s; possible O(n^2) lookup", elapsed)
+	}
+	if strings.TrimSpace(got) != source {
+		t.Fatal("nested images changed")
+	}
 }
