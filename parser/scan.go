@@ -184,6 +184,13 @@ func IsPunctuation2(d []byte) bool {
 	return unicode.IsPunct(r)
 }
 
+// startsWithSymbol returns true if d starts with a character of the Unicode
+// category S, such as ™ or an emoji. CommonMark counts those as punctuation.
+func startsWithSymbol(d []byte) bool {
+	r, _ := utf8.DecodeRune(d)
+	return r != utf8.RuneError && unicode.IsSymbol(r)
+}
+
 // IsSpace returns true if c is a white-space character
 func IsSpace(c byte) bool {
 	return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f' || c == '\v'
