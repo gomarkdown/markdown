@@ -422,6 +422,10 @@ func (p *Parser) table(data []byte) int {
 
 		p.addChild(figure)
 		p.Finalize(figure)
+		// not earlier: p.tip was in the old table until here
+		for _, child := range children {
+			child.SetParent(table2)
+		}
 
 		i += consumed
 	}
