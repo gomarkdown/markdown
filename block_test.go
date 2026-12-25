@@ -730,6 +730,37 @@ func TestCodeInList(t *testing.T) {
 	doTestsParam(t, tests, TestParams{extensions: exts})
 }
 
+// Code in a list item or a footnote keeps its blank lines.
+func TestCodeBlankLinesInList(t *testing.T) {
+	doTestsParam(t, []string{
+		"- a\n  ```\n  x\n\n\n  y\n  ```\n- b\n",
+		"<ul>\n<li>a\n\n<pre><code>x\n\n\ny\n</code></pre>\n</li>\n<li>b</li>\n</ul>\n",
+
+		"- a\n\n  ```\n  x\n\n\n  y\n  ```\n",
+		"<ul>\n<li><p>a</p>\n\n<pre><code>x\n\n\ny\n</code></pre></li>\n</ul>\n",
+
+		"- a\n    - b\n\n        ```\n        x\n\n\n        y\n        ```\n",
+		"<ul>\n<li><p>a</p>\n\n<ul>\n<li><p>b</p>\n\n<pre><code>x\n\n\ny\n</code></pre></li>\n</ul></li>\n</ul>\n",
+
+		// indented code
+		"- a\n\n        x\n\n        y\n\n\n        z\n",
+		"<ul>\n<li><p>a</p>\n\n<pre><code>x\n\ny\n\n\nz\n</code></pre></li>\n</ul>\n",
+
+		// a definition
+		"a\n: b\n\n    ```\n    x\n\n\n    y\n    ```\n",
+		"<dl>\n<dt>a</dt>\n<dd><p>b</p>\n\n<pre><code>x\n\n\ny\n</code></pre></dd>\n</dl>\n",
+
+		// blank lines outside of code only separate the blocks
+		"- a\n\n\n    b\n\n\n- c\n",
+		"<ul>\n<li><p>a</p>\n\n<p>b</p></li>\n\n<li><p>c</p></li>\n</ul>\n",
+
+		"a[^1]\n\n[^1]: b\n\n    ```\n    x\n\n\n    y\n    ```\n\n\n    c\n",
+		"<p>a<sup class=\"footnote-ref\" id=\"fnref:1\"><a href=\"#fn:1\">1</a></sup></p>\n\n" +
+			"<div class=\"footnotes\">\n\n<hr>\n\n<ol>\n<li id=\"fn:1\"><p>b</p>\n\n" +
+			"<pre><code>x\n\n\ny\n</code></pre>\n<p>c</p></li>\n</ol>\n\n</div>\n",
+	}, TestParams{extensions: parser.CommonExtensions | parser.Footnotes})
+}
+
 func TestBug346(t *testing.T) {
 	tests := readTestFile2(t, "bug346.tests")
 	exts := parser.CommonExtensions

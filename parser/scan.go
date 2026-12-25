@@ -117,15 +117,24 @@ func lineEnd(data []byte, i int) int {
 
 // nextGatheredLine finds the next line of a block whose lines are gathered
 // one at a time: the line starts at data[start] and ends at or after i+1. It
-// returns the end of the line and whether it is blank, and records a blank
-// line in *sawBlank.
-func nextGatheredLine(data []byte, start, i int, sawBlank *bool) (end int, blank bool) {
+// returns the end of the line and whether it is blank, and counts a blank
+// line in *blankLines.
+func nextGatheredLine(data []byte, start, i int, blankLines *int) (end int, blank bool) {
 	end = lineEnd(data, i+1)
 	blank = IsEmpty(data[start:end]) > 0
 	if blank {
-		*sawBlank = true
+		*blankLines++
 	}
 	return end, blank
+}
+
+// writeBlankLines writes the blank lines that nextGatheredLine counted before
+// a line of the block and resets the count. All of them are written, as they
+// can be in code, which keeps them.
+func writeBlankLines(raw *bytes.Buffer, blankLines *int) {
+	for ; *blankLines > 0; *blankLines-- {
+		raw.WriteByte('\n')
+	}
 }
 
 // hasUnescapedSpace reports whether data[start:end] has a space that is not
