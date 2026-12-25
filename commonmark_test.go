@@ -197,6 +197,26 @@ func TestCommonMarkListItemStartingWithBlankLine(t *testing.T) {
 	}
 }
 
+// A lazy continuation line indented by 4 spaces is paragraph text, also in a
+// list item that is indented by less than that.
+func TestCommonMarkIndentedLazyLineInListItem(t *testing.T) {
+	for _, tc := range []struct{ input, want string }{
+		{"> - foo\n    # bar\n", "<blockquote>\n<ul>\n<li>foo\n# bar</li>\n</ul>\n</blockquote>\n"},
+		{"> - foo\n\t# bar\n", "<blockquote>\n<ul>\n<li>foo\n# bar</li>\n</ul>\n</blockquote>\n"},
+		{"> 1. foo\n    ***\n", "<blockquote>\n<ol>\n<li>foo\n***</li>\n</ol>\n</blockquote>\n"},
+		{"> - foo\n    - bar\n", "<blockquote>\n<ul>\n<li>foo\n- bar</li>\n</ul>\n</blockquote>\n"},
+		{"> - foo\n    ```\n", "<blockquote>\n<ul>\n<li>foo\n```</li>\n</ul>\n</blockquote>\n"},
+		{"> - > foo\n    > bar\n", "<blockquote>\n<ul>\n<li>\n<blockquote>\n<p>foo\n&gt; bar</p>\n</blockquote>\n</li>\n</ul>\n</blockquote>\n"},
+		{"> - - foo\n    # bar\n", "<blockquote>\n<ul>\n<li>\n<ul>\n<li>foo\n# bar</li>\n</ul>\n</li>\n</ul>\n</blockquote>\n"},
+		// with the quote marker, the line isn't lazy and starts a block
+		{"> - foo\n>   # bar\n", "<blockquote>\n<ul>\n<li>foo\n<h1>bar</h1>\n</li>\n</ul>\n</blockquote>\n"},
+	} {
+		if got := string(ToHTML([]byte(tc.input), parser.NewCommonMark(), nil)); got != tc.want {
+			t.Errorf("input %q:\nwant %q\n got %q", tc.input, tc.want, got)
+		}
+	}
+}
+
 // A lazy continuation line can follow paragraph text of a nested list item
 // whose content is indented 4 or more columns into the outer item.
 func TestCommonMarkLazyLineInNestedListItem(t *testing.T) {
