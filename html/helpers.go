@@ -61,8 +61,9 @@ func BlockAttrsWithIDTag(node ast.Node, idTag string) []string {
 	return blockAttrs(node, idTag, nil)
 }
 
-// blockAttrs is BlockAttrs keeping only the key="value" attributes for which
-// keep, if not nil, returns true. idTag is the name of the ID attribute.
+// blockAttrs is BlockAttrs keeping only the ID and the key="value" attributes
+// for which keep, if not nil, returns true. idTag is the name of the ID
+// attribute, but keep always gets "id" for it.
 func blockAttrs(node ast.Node, idTag string, keep func(name string) bool) []string {
 	field := ast.AttributeField(node)
 	if field == nil || *field == nil {
@@ -71,7 +72,7 @@ func blockAttrs(node ast.Node, idTag string, keep func(name string) bool) []stri
 	attr := *field
 
 	var attrs []string
-	if attr.ID != nil {
+	if attr.ID != nil && (keep == nil || keep("id")) {
 		if idTag == "" {
 			idTag = "id"
 		}

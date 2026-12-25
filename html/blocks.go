@@ -231,6 +231,12 @@ func (r *Renderer) CaptionFigure(w io.Writer, figure *ast.CaptionFigure, enterin
 	if figure.HeadingID != "" {
 		attrs = append(attrs, `id="`+escapeAttr(figure.HeadingID)+`"`)
 	}
+	// The parser gives a captioned code block or quote the attributes of its
+	// figure, and they are written there.
+	inner := ast.AttributeField(ast.GetFirstChild(figure))
+	if inner == nil || *inner != figure.Attribute {
+		attrs = append(attrs, r.blockAttrs(figure, attrNames(attrs)...)...)
+	}
 	r.OutOneOf(w, entering, TagWithAttributes("<figure", attrs), "\n</figure>\n")
 }
 

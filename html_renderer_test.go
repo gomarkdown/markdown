@@ -393,6 +393,32 @@ func TestAfterBlockAttributes(t *testing.T) {
 	doTestsParam(t, tests, params)
 }
 
+func TestFigureAndMathBlockAttributes(t *testing.T) {
+	const figure = "!---\nx\n!---\n"
+	const code = "```\nx\n```\nFigure: c {#cap}\n"
+	tests := []string{
+		"{#fig .wide k=\"v\"}\n" + figure,
+		"<figure id=\"fig\" class=\"wide\" k=\"v\"><p>x</p>\n\n</figure>\n",
+
+		// the id of the caption is kept
+		"{#fig .wide}\n" + figure + "Figure: c {#cap}\n",
+		"<figure id=\"cap\" class=\"wide\"><p>x</p>\n<figcaption>c</figcaption>\n</figure>\n",
+
+		// a captioned block has the attributes itself, they aren't repeated
+		"{#code .wide}\n" + code,
+		"<figure id=\"cap\">\n<pre><code id=\"code\" class=\"wide\">x\n</code></pre>\n<figcaption>c</figcaption>\n</figure>\n",
+
+		code + "\n{: .wide}\n",
+		"<figure id=\"cap\" class=\"wide\">\n<pre><code>x\n</code></pre>\n<figcaption>c</figcaption>\n</figure>\n",
+
+		"{#eq .wide}\n$$x$$\n",
+		"<p id=\"eq\" class=\"wide\"><span class=\"math display\">\\[x\\]</span></p>",
+	}
+	doTestsParam(t, tests, TestParams{
+		extensions: parser.CommonExtensions | parser.Attributes | parser.Mmark,
+	})
+}
+
 func TestAfterBlockAttributesAutoHeadingID(t *testing.T) {
 	tests := []string{
 		"## foo\n{: data-line=\"1\"}\n",
