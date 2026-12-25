@@ -143,6 +143,42 @@ func TestSiblingLinks(t *testing.T) {
 	}
 }
 
+func TestRemoveLastChild(t *testing.T) {
+	parent := &Document{}
+	first := &Paragraph{}
+	second := &Paragraph{}
+	third := &Paragraph{}
+	AppendChild(parent, first)
+	AppendChild(parent, second)
+	AppendChild(parent, third)
+
+	RemoveFromTree(third)
+	if got := parent.GetChildren(); len(got) != 2 || got[0] != Node(first) || got[1] != Node(second) {
+		t.Fatalf("children after remove = %v, want first and second", got)
+	}
+	if got := GetNextNode(second); got != nil {
+		t.Fatalf("GetNextNode(second) after remove = %v, want nil", got)
+	}
+	if got := GetPrevNode(third); got != nil {
+		t.Fatalf("GetPrevNode(removed) = %v, want nil", got)
+	}
+
+	AppendChild(parent, third)
+	if got := GetNextNode(second); got != third {
+		t.Fatalf("GetNextNode(second) after append = %v, want third", got)
+	}
+	if got := GetPrevNode(third); got != second {
+		t.Fatalf("GetPrevNode(third) after append = %v, want second", got)
+	}
+
+	RemoveFromTree(third)
+	RemoveFromTree(second)
+	RemoveFromTree(first)
+	if got := parent.GetChildren(); len(got) != 0 {
+		t.Fatalf("children after removing all = %v, want none", got)
+	}
+}
+
 func TestWalkVisitorRemovesNodes(t *testing.T) {
 	// each case removes the nodes in remove while it visits the node at
 	tests := []struct{ at, remove, want string }{

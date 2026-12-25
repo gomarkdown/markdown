@@ -39,7 +39,16 @@ func RemoveFromTree(n Node) {
 	linkNodes(prev, next)
 	linkNodes(nil, n)
 	linkNodes(n, nil)
-	newChildren := removeNodeFromArray(p.GetChildren(), n)
+	children := p.GetChildren()
+	if last := len(children) - 1; last >= 0 && children[last] == n {
+		if container := p.AsContainer(); container != nil {
+			// linkNodes above did all the relinking that the last child
+			// needs, so don't visit every other child in SetChildren.
+			container.Children = children[:last]
+			return
+		}
+	}
+	newChildren := removeNodeFromArray(children, n)
 	if newChildren != nil {
 		p.SetChildren(newChildren)
 	}
