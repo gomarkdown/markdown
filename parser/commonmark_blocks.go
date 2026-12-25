@@ -1006,10 +1006,10 @@ func (p *Parser) commonMarkList(data []byte, first commonMarkListMarker) int {
 					lazyOffsets = append(lazyOffsets, work.Len())
 				} else {
 					content = commonMarkExpandTabs(commonMarkDedent(line, m.width), m.width, state.paragraph, state.items, state.literal())
+					state.feed(p, content)
 				}
 				work.Write(content)
 				work.WriteByte('\n')
-				state.feed(p, content)
 				hasContent = true
 				blankStart = -1
 				i += end

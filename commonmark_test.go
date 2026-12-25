@@ -208,6 +208,9 @@ func TestCommonMarkIndentedLazyLineInListItem(t *testing.T) {
 		{"> - foo\n    ```\n", "<blockquote>\n<ul>\n<li>foo\n```</li>\n</ul>\n</blockquote>\n"},
 		{"> - > foo\n    > bar\n", "<blockquote>\n<ul>\n<li>\n<blockquote>\n<p>foo\n&gt; bar</p>\n</blockquote>\n</li>\n</ul>\n</blockquote>\n"},
 		{"> - - foo\n    # bar\n", "<blockquote>\n<ul>\n<li>\n<ul>\n<li>foo\n# bar</li>\n</ul>\n</li>\n</ul>\n</blockquote>\n"},
+		// a lazy line does not change container state, so another lazy line still continues the paragraph
+		{"> - - foo\n    # bar\nlazy2\n", "<blockquote>\n<ul>\n<li>\n<ul>\n<li>foo\n# bar\nlazy2</li>\n</ul>\n</li>\n</ul>\n</blockquote>\n"},
+		{"> - - foo\n    ```\nlazy2\n", "<blockquote>\n<ul>\n<li>\n<ul>\n<li>foo\n```\nlazy2</li>\n</ul>\n</li>\n</ul>\n</blockquote>\n"},
 		// with the quote marker, the line isn't lazy and starts a block
 		{"> - foo\n>   # bar\n", "<blockquote>\n<ul>\n<li>foo\n<h1>bar</h1>\n</li>\n</ul>\n</blockquote>\n"},
 	} {
