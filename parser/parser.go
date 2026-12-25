@@ -444,7 +444,7 @@ func (p *Parser) parseRefsToAST() {
 func (p *Parser) parseInlineContainers(root ast.Node) {
 	ast.WalkFunc(root, func(node ast.Node, entering bool) ast.WalkStatus {
 		switch node.(type) {
-		case *ast.Paragraph, *ast.Heading, *ast.TableCell:
+		case *ast.Paragraph, *ast.Heading, *ast.TableCell, *ast.Caption:
 		default:
 			return ast.GoToNext
 		}

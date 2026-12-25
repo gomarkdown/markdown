@@ -116,8 +116,7 @@ func (p *Parser) quote(data []byte) int {
 	if p.extensions&Mmark != 0 {
 		if captionContent, id, consumed := parseCaption(data[end:], []byte(captionQuote)); consumed > 0 {
 			figure := &ast.CaptionFigure{HeadingID: id}
-			caption := &ast.Caption{}
-			p.Inline(caption, captionContent)
+			caption := &ast.Caption{Container: ast.Container{Content: captionContent}}
 
 			p.AddBlock(figure)
 			block := &ast.BlockQuote{Container: ast.Container{Attribute: figure.Attribute}}

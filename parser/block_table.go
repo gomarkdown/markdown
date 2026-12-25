@@ -405,8 +405,7 @@ func (p *Parser) table(data []byte) int {
 		return i
 	}
 	if captionContent, id, consumed := parseCaption(data[i:], []byte(captionTable)); consumed > 0 {
-		caption := &ast.Caption{}
-		p.Inline(caption, captionContent)
+		caption := &ast.Caption{Container: ast.Container{Content: captionContent}}
 
 		// Some switcheroo to re-insert the parsed table as a child of the captionfigure.
 		figure := &ast.CaptionFigure{}
