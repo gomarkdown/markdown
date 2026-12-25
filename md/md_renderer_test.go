@@ -1336,6 +1336,15 @@ func TestRenderMmarkNodes(t *testing.T) {
 			testSameHTML(t, mmark, source)
 		})
 	}
+	for _, source := range []string{
+		"{.wide}\n> q\n\nQuote: cap\n",
+		"{.wide}\n```\ncode\n```\nFigure: cap\n",
+	} {
+		got := testSameHTML(t, mmark, source)
+		if n := strings.Count(got, "{.wide}"); n != 1 {
+			t.Errorf("%q: rendered {.wide} %d times, want 1:\n%s", source, n, got)
+		}
+	}
 }
 
 // customLeaf is the kind of node a parser hook can add.

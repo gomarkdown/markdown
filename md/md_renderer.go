@@ -1294,8 +1294,16 @@ func (r *Renderer) index(w io.Writer, node *ast.Index) {
 func (r *Renderer) RenderNode(w io.Writer, node ast.Node, entering bool) ast.WalkStatus {
 	// A list item's attribute would sit in front of the marker and attach to
 	// the list. Item attributes are not produced by the parser.
+	// A captioned code block or quote shares its figure's attribute and writes
+	// it itself, so skip writing it a second time on the figure.
 	if entering && isBlockNode(node) {
-		if _, item := node.(*ast.ListItem); !item {
+		switch n := node.(type) {
+		case *ast.ListItem:
+		case *ast.CaptionFigure:
+			if attr := nodeAttribute(n); attr != nil && attr != nodeAttribute(ast.GetFirstChild(n)) {
+				r.writeAttribute(w, node, true)
+			}
+		default:
 			r.writeAttribute(w, node, true)
 		}
 	}
