@@ -1381,6 +1381,36 @@ what happens here
 
 </div>
 `,
+
+	// A footnote marker before a destination is a link, and keeps its text,
+	// as in CommonMark and GitHub: the link is there whether or not the
+	// footnote is defined.
+	"[^1](c) w\n",
+	"<p><a href=\"c\">^1</a> w</p>\n",
+
+	"[^1](c) w\n\n[^1]: note\n",
+	"<p><a href=\"c\">^1</a> w</p>\n",
+
+	"^[x](c) w\n",
+	"<p>^<a href=\"c\">x</a> w</p>\n",
+
+	// A footnote marker followed by whitespace, or by a destination that is
+	// not valid, is the footnote, and the text after it is text. An undefined
+	// footnote is literal text.
+	"fact[^1] (see) w\n\n[^1]: note\n",
+	"<p>fact<sup class=\"footnote-ref\" id=\"fnref:1\"><a href=\"#fn:1\">1</a></sup> (see) w</p>\n\n<div class=\"footnotes\">\n\n<hr />\n\n<ol>\n<li id=\"fn:1\">note</li>\n</ol>\n\n</div>\n",
+
+	"fact[^1]\n(see) w\n\n[^1]: note\n",
+	"<p>fact<sup class=\"footnote-ref\" id=\"fnref:1\"><a href=\"#fn:1\">1</a></sup>\n(see) w</p>\n\n<div class=\"footnotes\">\n\n<hr />\n\n<ol>\n<li id=\"fn:1\">note</li>\n</ol>\n\n</div>\n",
+
+	"fact[^1](see below) w\n\n[^1]: note\n",
+	"<p>fact<sup class=\"footnote-ref\" id=\"fnref:1\"><a href=\"#fn:1\">1</a></sup>(see below) w</p>\n\n<div class=\"footnotes\">\n\n<hr />\n\n<ol>\n<li id=\"fn:1\">note</li>\n</ol>\n\n</div>\n",
+
+	"fact[^1] (see) w\n",
+	"<p>fact[^1] (see) w</p>\n",
+
+	"fact^[note] (see) w\n",
+	"<p>fact<sup class=\"footnote-ref\" id=\"fnref:note\"><a href=\"#fn:note\">1</a></sup> (see) w</p>\n\n<div class=\"footnotes\">\n\n<hr />\n\n<ol>\n<li id=\"fn:note\">note</li>\n</ol>\n\n</div>\n",
 }
 
 // A footnote from ReferenceOverride is a new reference for each use, and
