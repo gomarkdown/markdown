@@ -101,12 +101,28 @@ func TestRenderTextEscaping(t *testing.T) {
 		}
 	}
 
-	// the legacy parser keeps image descriptions as they are in the source
+	// the legacy parser only decodes escapes and entities in image descriptions
 	source := "![a*b](c)\n"
 	if got := testSameHTML(t, testLegacyParser, source); got != source+"\n" {
 		t.Errorf("got %q, want %q", got, source+"\n")
 	}
 	testSameHTML(t, parser.NewCommonMark, source)
+}
+
+func TestRenderImageDescriptionEscapes(t *testing.T) {
+	for _, source := range []string{
+		"![Tom & Jerry \\&amp; \\[x\\] a\\\\b*c](d)\n",
+		"![a \\[ b](c) and [d](e)\n",
+		"![a \\` b](c) and `d`\n",
+		"![a\\\\](c)\n",
+		"$b ![a\\$](c)\n",
+	} {
+		if got := testSameHTML(t, testLegacyParser, source); got != source+"\n" {
+			t.Errorf("got %q, want %q", got, source+"\n")
+		}
+		testSameHTML(t, parser.NewCommonMark, source)
+	}
+	testSameHTML(t, testLegacyParser, "| a |\n| --- |\n| ![b\\|c &amp; d](e) |\n")
 }
 
 func TestRenderLeadingColonInParagraph(t *testing.T) {

@@ -303,7 +303,7 @@ func link(p *Parser, data []byte, offset int) (int, ast.Node) {
 			Title:       unescapeTitle(title),
 		}
 		applyAttribute(image, inlineAttr)
-		ast.AppendChild(image, newTextNode(data[1:txtE]))
+		ast.AppendChild(image, newTextNode(unescapeTitle(data[1:txtE])))
 		return i + 1, image
 
 	case linkInlineFootnote, linkDeferredFootnote:
