@@ -75,6 +75,20 @@ func TestLegacyTableRetainsColspan(t *testing.T) {
 	}
 }
 
+func TestTableColspanLastRowWithoutNewline(t *testing.T) {
+	// The last row has no newline after it: the columns its colspan covers
+	// must not get padding cells.
+	for _, input := range []string{
+		"|one|two|three|\n|---|---|---|\n|wide||last|",
+		"|one|two|three|\n|---|---|---|\n|first|wide||",
+	} {
+		got := string(ToHTML([]byte(input), parser.NewWithExtensions(parser.Tables), nil))
+		if n := strings.Count(got, "<td"); n != 2 {
+			t.Errorf("%q: got %d cells, want 2:\n%s", input, n, got)
+		}
+	}
+}
+
 func TestTablePipeOnlyRows(t *testing.T) {
 	const head = "<table>\n<thead>\n<tr>\n<th>a</th>\n<th>b</th>\n</tr>\n</thead>\n\n<tbody>\n"
 	const empty = "<tr>\n<td></td>\n<td></td>\n</tr>\n"
