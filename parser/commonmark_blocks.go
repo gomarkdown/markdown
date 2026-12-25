@@ -999,11 +999,13 @@ func (p *Parser) commonMarkList(data []byte, first commonMarkListMarker) int {
 				continue
 			}
 			if commonMarkIndent(line) >= m.width && (hasContent || blankStart < 0) {
-				content := commonMarkDedent(line, m.width)
+				content := line
 				if p.commonMarkLazy(data[i:]) {
+					// The line is paragraph text. Without its indentation it
+					// could start a block and interrupt the paragraph.
 					lazyOffsets = append(lazyOffsets, work.Len())
 				} else {
-					content = commonMarkExpandTabs(content, m.width, state.paragraph, state.items, state.literal())
+					content = commonMarkExpandTabs(commonMarkDedent(line, m.width), m.width, state.paragraph, state.items, state.literal())
 				}
 				work.Write(content)
 				work.WriteByte('\n')
