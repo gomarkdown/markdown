@@ -1092,6 +1092,17 @@ func TestLinkTitleEscapes(t *testing.T) {
 	})
 }
 
+// An image description is text too: its escapes and entities are decoded.
+func TestImageDescriptionUnescape(t *testing.T) {
+	doLinkTestsInline(t, []string{
+		"![Tom &amp; Jerry &copy; \\[a\\_b\\]](/u) ![C:\\dir \\&amp; *x*](/u)\n",
+		"<p><img src=\"/u\" alt=\"Tom &amp; Jerry © [a_b]\" /> <img src=\"/u\" alt=\"C:\\dir &amp;amp; *x*\" /></p>\n",
+
+		"![a \\&lt;b&gt; &quot;c&quot;][r]\n\n[r]: /u\n",
+		"<p><img src=\"/u\" alt=\"a &amp;lt;b&gt; &quot;c&quot;\" /></p>\n",
+	})
+}
+
 // As in CommonMark, a title can be in parentheses, which it can only have
 // escaped. Otherwise they stay part of the destination.
 func TestLinkTitleInParentheses(t *testing.T) {

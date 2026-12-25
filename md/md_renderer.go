@@ -652,9 +652,10 @@ func isCommonMarkDoc(node ast.Node) bool {
 	return false
 }
 
-// isRawText returns true if the literal of text is still in Markdown syntax.
-// The legacy parser doesn't parse image descriptions.
-func isRawText(text *ast.Text) bool {
+// isLegacyImageText returns true if text is the description of an image from
+// the legacy parser, which decodes escapes and entities in it, but doesn't
+// parse other syntax.
+func isLegacyImageText(text *ast.Text) bool {
 	_, ok := text.Parent.(*ast.Image)
 	return ok && !isCommonMarkDoc(text)
 }
@@ -863,6 +864,14 @@ func escapeText(clean []byte, text *ast.Text) []byte {
 	return res
 }
 
+// escapeImageText escapes what the legacy parser decodes in the description of
+// an image, and the characters that decide where the description ends.
+func escapeImageText(text []byte) []byte {
+	return backslashEscape(text, func(i int, c byte) bool {
+		return c == '\\' || c == '`' || c == '$' || c == '[' || c == ']' || c == '&' && startsWithEntity(text[i:])
+	})
+}
+
 // preserveTextWhitespace reports whether cleanWithoutTrim would change text
 // that HTML keeps. Image alt is an attribute, and a title block's newlines
 // separate its % lines.
@@ -876,8 +885,8 @@ func preserveTextWhitespace(text *ast.Text) bool {
 
 func (r *Renderer) text(w io.Writer, text *ast.Text) {
 	lit := text.Literal
-	raw := isRawText(text)
-	needsEscape := !raw && needsEscaping(lit, r.previousWasNumber)
+	imageText := isLegacyImageText(text)
+	needsEscape := !imageText && needsEscaping(lit, r.previousWasNumber)
 	// An empty text node is not a number, and it is not visible text, so it
 	// must not change whether the next "." follows a number.
 	if len(lit) > 0 {
@@ -899,7 +908,9 @@ func (r *Renderer) text(w io.Writer, text *ast.Text) {
 	}
 	if needsEscape {
 		clean = textutil.Concat(`\`, clean)
-	} else if !raw {
+	} else if imageText {
+		clean = escapeImageText(clean)
+	} else {
 		clean = escapeText(clean, text)
 	}
 	if r.inTableCell {
