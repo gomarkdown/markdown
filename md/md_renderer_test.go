@@ -1533,3 +1533,19 @@ func TestNestedImagesScaling(t *testing.T) {
 		t.Fatalf("rendering nested emphasis with hard breaks took %s; possible O(n^2) lookup", elapsed)
 	}
 }
+
+// Every strong used to look at the whole stack it is in, which is quadratic for
+// nested strong.
+func TestNestedStrongScaling(t *testing.T) {
+	const n = 20000
+	source := strings.Repeat("**", n) + "x" + strings.Repeat("**", n)
+	doc := parser.NewCommonMark().Parse([]byte(source))
+	start := time.Now()
+	got := string(markdown.Render(doc, NewRenderer()))
+	if elapsed := time.Since(start); elapsed > 2*time.Second {
+		t.Fatalf("rendering nested strong took %s; possible O(n^2) lookup", elapsed)
+	}
+	if strings.TrimSpace(got) != source {
+		t.Fatal("nested strong changed")
+	}
+}
