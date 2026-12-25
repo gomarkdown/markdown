@@ -74,6 +74,8 @@ func TestRenderTextEscaping(t *testing.T) {
 
 	for _, source := range []string{
 		"\\![a](b)\n", "\\~~x\\~~\n", "\\&amp;\n", "\\&amp; \\&#35;\n", "&amp;amp;\n", "\\$x\\$\n",
+		// the link text is the URL, and a pair of dollars in it must not become math
+		"https://x.example/a$x$b\n", "<https://x.example/a$x$b>\n",
 	} {
 		for name, p := range testParsers {
 			t.Run(name+" "+source, func(t *testing.T) {
