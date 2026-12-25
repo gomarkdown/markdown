@@ -47,7 +47,7 @@ func (p *Parser) padCell() bool {
 
 func (p *Parser) tableRow(data []byte, columns []ast.CellAlignFlags, header bool) {
 	p.AddBlock(&ast.TableRow{})
-	col := 0
+	col := 0 // the column of the next cell
 
 	commonMark := p.Opts.Flags&CommonMark != 0
 	i := 0
@@ -60,8 +60,7 @@ func (p *Parser) tableRow(data []byte, columns []ast.CellAlignFlags, header bool
 	i = textutil.SkipCharN(data, i, '|', 1)
 
 	n := len(data)
-	colspans := 0 // keep track of total colspan in this row.
-	for col = 0; col < len(columns) && i < n; col++ {
+	for cells := 0; cells < len(columns) && i < n; cells++ {
 		colspan := 0
 		i = textutil.SkipChar(data, i, ' ')
 
@@ -96,38 +95,30 @@ func (p *Parser) tableRow(data []byte, columns []ast.CellAlignFlags, header bool
 
 		block := &ast.TableCell{
 			IsHeader: header,
-			Align:    columns[col],
 			ColSpan:  colspan,
+		}
+		if col < len(columns) {
+			block.Align = columns[col]
+		} else if cellStart == cellEnd {
+			// the row is full; a cell with text is kept anyway
+			continue
 		}
 		content := data[cellStart:cellEnd]
 		if commonMark {
 			content = unescapeTableCellPipes(content)
 		}
 		block.Content = content
-		if cellStart == cellEnd && colspans > 0 {
-			// an empty cell that we should ignore, it exists because of colspan
-			colspans--
-		} else if padding && !p.padCell() {
+		if padding && !p.padCell() {
 			break
-		} else {
-			p.AddBlock(block)
 		}
+		p.AddBlock(block)
 
-		if colspan > 0 {
-			colspans += colspan - 1
-		}
+		// the next cell is in the column after the ones this cell covers
+		col += max(colspan, 1)
 	}
 
-	// pad it out with empty columns to get the right number, leaving out the
-	// columns a colspan already covers
-	for ; col < len(columns); col++ {
-		if colspans > 0 {
-			colspans--
-			continue
-		}
-		if !p.padCell() {
-			break
-		}
+	// pad it out with empty columns to get the right number
+	for ; col < len(columns) && p.padCell(); col++ {
 		block := &ast.TableCell{
 			IsHeader: header,
 			Align:    columns[col],
