@@ -179,7 +179,19 @@ func (p *Parser) lastBlock() ast.Node {
 	if _, ok := n.(*ast.Document); ok {
 		return ast.GetLastChild(n)
 	}
-	return n
+	// A table leaves the tip on its last cell, but an IAL after the
+	// table belongs to the table, as a prefix attribute list does.
+	// The cell's own attributes are not rendered, so they would be lost.
+	for {
+		switch n.(type) {
+		case *ast.TableCell, *ast.TableRow, *ast.TableHeader, *ast.TableBody, *ast.TableFooter:
+			if parent := n.GetParent(); parent != nil {
+				n = parent
+				continue
+			}
+		}
+		return n
+	}
 }
 
 // key="value" quotes are mandatory. The value is returned without the
