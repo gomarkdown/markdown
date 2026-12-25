@@ -319,6 +319,11 @@ func helperEmphasis(p *Parser, data []byte, c byte, inWord bool) (int, ast.Node)
 func helperDoubleEmphasis(p *Parser, data []byte, c byte) (int, ast.Node) {
 	i := 0
 
+	// skip one symbol if coming from emph3, as it detected a single emphasis case
+	if len(data) > 0 && data[0] == c {
+		i = 1
+	}
+
 	searches := p.emphSearches(data, c, true)
 	defer searches.done()
 	for i < len(data) {
