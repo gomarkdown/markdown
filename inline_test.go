@@ -1797,6 +1797,20 @@ func TestSmartQuotesAtTextNodeEdges(t *testing.T) {
 	}
 }
 
+// A quote next to a dash character opens and closes as next to "--".
+func TestSmartQuotesNextToDash(t *testing.T) {
+	doTestsInlineParam(t, []string{
+		"He paused—\"No,\" he said.\n",
+		"<p>He paused—&ldquo;No,&rdquo; he said.</p>\n",
+		"\"Stop!\"—he ran–'why?'–and \"fell—\"\n",
+		"<p>&ldquo;Stop!&rdquo;—he ran–&lsquo;why?&rsquo;–and &ldquo;fell—&rdquo;</p>\n",
+		"\"a\"—\"b\" and \"—c\"\n",
+		"<p>&ldquo;a&rdquo;—&ldquo;b&rdquo; and &ldquo;—c&rdquo;</p>\n",
+		"5/12–5/20\n",
+		"<p>5/12–5/20</p>\n",
+	}, TestParams{Flags: html.CommonFlags})
+}
+
 // An apostrophe before a decade abbreviation ('80s) is an apostrophe, as
 // SmartyPants has it: "apostrophe-digit-digit-s".
 func TestSmartDecadeApostrophe(t *testing.T) {

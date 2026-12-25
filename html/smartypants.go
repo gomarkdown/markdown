@@ -37,6 +37,15 @@ func byteAt(text []byte, i int) byte {
 	return text[i]
 }
 
+// dashes are the en dash and the em dash. A quote next to one is treated like a
+// quote next to "--".
+var dashes = [...][]byte{[]byte("–"), []byte("—")}
+
+// hasDash reports whether text has a dash at the end that match looks at.
+func hasDash(text []byte, match func(text, dash []byte) bool) bool {
+	return match(text, dashes[0]) || match(text, dashes[1])
+}
+
 func isDigit(c byte) bool { return c >= '0' && c <= '9' }
 
 func tolower(c byte) byte {
@@ -203,7 +212,11 @@ func (r *SPRenderer) smartDoubledQuote(out *bytes.Buffer, previousChar byte, tex
 // quoteToken writes the quote mark that the n-byte token at the start of
 // text stands for, and returns n-1, the bytes it used after text[0].
 func quoteToken(out *bytes.Buffer, previous byte, text []byte, n int, quote byte, isOpen *bool, addNBSP bool) int {
-	smartQuote(out, previous, byteAt(text, n), quote, isOpen, addNBSP)
+	next := byteAt(text, n)
+	if hasDash(text[n:], bytes.HasPrefix) {
+		next = '-'
+	}
+	smartQuote(out, previous, next, quote, isOpen, addNBSP)
 	return n - 1
 }
 
@@ -356,6 +369,10 @@ func (r *SPRenderer) process(w io.Writer, text []byte, previous byte) {
 			}
 			if i > 0 {
 				previous = text[i-1]
+				// but 5/12–5/20 is a range of dates, not a fraction
+				if !isDigit(text[i]) && hasDash(text[:i], bytes.HasSuffix) {
+					previous = '-'
+				}
 			}
 			r.tmp.Reset()
 			i += action(&r.tmp, previous, text[i:])
