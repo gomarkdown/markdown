@@ -773,9 +773,25 @@ func TestOrderedListStartIndented(t *testing.T) {
 // A list numbered from 0 keeps start="0": 0 is a number here, not "not set".
 func TestOrderedListStartZero(t *testing.T) {
 	p := parser.NewWithExtensions(parser.CommonExtensions | parser.OrderedListStart)
-	got := string(ToHTML([]byte("0. a\n1. b\n"), p, nil))
+	doc := p.Parse([]byte("0. a\n1. b\n"))
+	got := string(Render(doc, html.NewRenderer(html.RendererOptions{})))
 	if want := "<ol start=\"0\">\n<li>a</li>\n<li>b</li>\n</ol>\n"; got != want {
 		t.Errorf("got %q, want %q", got, want)
+	}
+	// ListStartSet belongs on the List, not on its ListItems, and ast.Print shows start=0.
+	list := doc.GetChildren()[0].(*ast.List)
+	if list.ListFlags&ast.ListStartSet == 0 {
+		t.Errorf("list missing ListStartSet")
+	}
+	for _, item := range list.GetChildren() {
+		if item.(*ast.ListItem).ListFlags&ast.ListStartSet != 0 {
+			t.Errorf("list item should not have ListStartSet")
+		}
+	}
+	var buf bytes.Buffer
+	ast.Print(&buf, doc)
+	if !strings.Contains(buf.String(), "start=0 ") {
+		t.Errorf("ast.Print = %q, want start=0", buf.String())
 	}
 }
 

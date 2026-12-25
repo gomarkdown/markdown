@@ -76,6 +76,7 @@ func (p *Parser) list(data []byte, flags ast.ListType, start int, delim byte) in
 		Start:     start,
 		Delimiter: delim,
 	}
+	flags &^= ast.ListStartSet
 	block := p.AddBlock(list)
 
 	for i < len(data) {
