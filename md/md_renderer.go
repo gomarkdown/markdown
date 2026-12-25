@@ -25,6 +25,8 @@ type Renderer struct {
 	listDepth         int
 	previousWasNumber bool
 	inTableCell       bool
+	commonMark        bool
+	commonMarkKnown   bool
 
 	C *RendererConfig
 
@@ -178,7 +180,7 @@ func (r *Renderer) nestedEmphasisChar(node ast.Node) string {
 	// strong in strong, so write such a stack as one run of *. Shallower stacks
 	// keep alternating: a longer run changes how the rule of 3 pairs it with
 	// delimiters around it.
-	if isStrong(node) && isStrong(parent) && isCommonMarkDoc(node) && strongStackDepth(node) >= 4 {
+	if isStrong(node) && isStrong(parent) && r.isCommonMark(node) && strongStackDepth(node) >= 4 {
 		return "*"
 	}
 	if r.emphasisChar(parent) == "*" {
@@ -436,7 +438,7 @@ func (r *Renderer) list(w io.Writer, node *ast.List, entering bool) ast.WalkStat
 	if node.ListFlags&ast.ListTypeOrdered != 0 {
 		// CommonMark keeps the start number, while the legacy parser uses 0 for 1
 		start := 1
-		if node.Start > 0 || node.ListFlags&ast.ListStartSet != 0 || isCommonMarkDoc(node) {
+		if node.Start > 0 || node.ListFlags&ast.ListStartSet != 0 || r.isCommonMark(node) {
 			start = node.Start
 		}
 		textutil.MapSet(&r.orderedListCounter, r.listDepth, start)
@@ -554,7 +556,7 @@ func (r *Renderer) listItem(w io.Writer, node *ast.ListItem, entering bool) ast.
 	// lines must be indented at least to the content after the marker. CommonMark
 	// keeps any extra indent as content, while the legacy parser needs 4 spaces.
 	indent := len(marker)
-	if indent < listIndentSize && !isCommonMarkDoc(node) {
+	if indent < listIndentSize && !r.isCommonMark(node) {
 		indent = listIndentSize
 	}
 	content := r.renderBlocks(node, list != nil && list.Tight)
@@ -643,6 +645,16 @@ func cleanWithoutTrim(text []byte) []byte {
 	return clean
 }
 
+// isCommonMark reports whether node is in a CommonMark document, using the
+// cached result from RenderHeader when available so deeply nested inline
+// trees do not walk up to the document on every node.
+func (r *Renderer) isCommonMark(node ast.Node) bool {
+	if r.commonMarkKnown {
+		return r.commonMark
+	}
+	return isCommonMarkDoc(node)
+}
+
 // isCommonMarkDoc returns true if node is in a document parsed as CommonMark.
 func isCommonMarkDoc(node ast.Node) bool {
 	for node != nil {
@@ -665,9 +677,9 @@ func isCommonMarkDoc(node ast.Node) bool {
 // isLegacyImageText returns true if text is the description of an image from
 // the legacy parser, which decodes escapes and entities in it, but doesn't
 // parse other syntax.
-func isLegacyImageText(text *ast.Text) bool {
+func isLegacyImageText(text *ast.Text, commonMark bool) bool {
 	_, ok := text.Parent.(*ast.Image)
-	return ok && !isCommonMarkDoc(text)
+	return ok && !commonMark
 }
 
 // breakStartsLine reports whether nothing comes before the line break node on
@@ -811,7 +823,7 @@ func isWordChar(c byte) bool {
 
 // escapeText escapes the characters in the text of a node that would otherwise
 // be parsed as Markdown syntax.
-func escapeText(clean []byte, text *ast.Text) []byte {
+func escapeText(clean []byte, text *ast.Text, commonMark bool) []byte {
 	marker := -1
 	if isAtLineStart(text) {
 		var next byte
@@ -824,7 +836,7 @@ func escapeText(clean []byte, text *ast.Text) []byte {
 			// md writes a legacy hard break as "  \n" after the text.
 			next = ' '
 		}
-		marker = blockMarkerIndex(clean, isCommonMarkDoc(text), next)
+		marker = blockMarkerIndex(clean, commonMark, next)
 	}
 	res := make([]byte, 0, len(clean))
 	last := len(clean) - 1
@@ -895,7 +907,8 @@ func preserveTextWhitespace(text *ast.Text) bool {
 
 func (r *Renderer) text(w io.Writer, text *ast.Text) {
 	lit := text.Literal
-	imageText := isLegacyImageText(text)
+	commonMark := r.isCommonMark(text)
+	imageText := isLegacyImageText(text, commonMark)
 	needsEscape := !imageText && needsEscaping(lit, r.previousWasNumber)
 	// An empty text node is not a number, and it is not visible text, so it
 	// must not change whether the next "." follows a number.
@@ -921,7 +934,7 @@ func (r *Renderer) text(w io.Writer, text *ast.Text) {
 	} else if imageText {
 		clean = escapeImageText(clean)
 	} else {
-		clean = escapeText(clean, text)
+		clean = escapeText(clean, text, commonMark)
 	}
 	if r.inTableCell {
 		clean = bytes.ReplaceAll(clean, []byte("|"), []byte(`\|`))
@@ -934,7 +947,7 @@ func (r *Renderer) htmlSpan(w io.Writer, node *ast.HTMLSpan) {
 	// The same as in a code span: CommonMark unescaped \| when it read the cell,
 	// and a | in an attribute would end the cell at the next parse. The legacy
 	// parser keeps \| in raw HTML, so it isn't escaped a second time.
-	if r.inTableCell && isCommonMarkDoc(node) {
+	if r.inTableCell && r.isCommonMark(node) {
 		literal = bytes.ReplaceAll(literal, []byte("|"), []byte(`\|`))
 	}
 	r.out(w, literal)
@@ -951,7 +964,7 @@ func (r *Renderer) codeBlock(w io.Writer, node *ast.CodeBlock) {
 	text := node.Literal
 	info := strings.TrimSpace(string(node.Info))
 	// CommonMark keeps a leading . in the language: ~~~.go is language-.go
-	if !isCommonMarkDoc(node) {
+	if !r.isCommonMark(node) {
 		info = strings.TrimLeft(info, ". ")
 	}
 	// the info string of a backtick fence can't contain backticks
@@ -982,7 +995,7 @@ func (r *Renderer) code(w io.Writer, node *ast.Code) {
 	// a cell, so the pipe is written back escaped or the next parse would split
 	// the cell. The legacy parser keeps \| in a code span, so it isn't escaped
 	// a second time.
-	if r.inTableCell && isCommonMarkDoc(node) {
+	if r.inTableCell && r.isCommonMark(node) {
 		literal = bytes.ReplaceAll(literal, []byte("|"), []byte(`\|`))
 	}
 	// the delimiter must be longer than any backtick run in the literal because
@@ -1011,7 +1024,7 @@ func (r *Renderer) code(w io.Writer, node *ast.Code) {
 // CommonMark has no {#id} syntax, so an auto id would become heading text and
 // the next parse would build a different id.
 func (r *Renderer) headingIDSuffix(w io.Writer, node ast.Node, id string) {
-	if id != "" && !isCommonMarkDoc(node) {
+	if id != "" && !r.isCommonMark(node) {
 		r.outs(w, " {#"+id+"}")
 	}
 }
@@ -1033,7 +1046,7 @@ func (r *Renderer) heading(w io.Writer, node *ast.Heading, entering bool) ast.Wa
 	}
 	// a # heading can't span lines; CommonMark has multi-line setext headings,
 	// where an id is an automatic one that isn't written
-	if bytes.IndexByte(content, '\n') >= 0 && node.Level <= 2 && (node.HeadingID == "" || isCommonMarkDoc(node)) {
+	if bytes.IndexByte(content, '\n') >= 0 && node.Level <= 2 && (node.HeadingID == "" || r.isCommonMark(node)) {
 		underline := "==="
 		if node.Level == 2 {
 			underline = "---"
@@ -1364,7 +1377,7 @@ func (r *Renderer) RenderNode(w io.Writer, node ast.Node, entering bool) ast.Wal
 			r.outs(w, "[")
 			r.out(w, node.Label)
 			r.outs(w, "]: ")
-			r.outs(w, refTarget(node))
+			r.outs(w, refTarget(node, r.isCommonMark(node)))
 			r.outs(w, "\n")
 			// both parsers would take a line such as "(note)" or "\"quote\""
 			// that starts a paragraph or a definition term as the title
@@ -1394,7 +1407,7 @@ func (r *Renderer) RenderNode(w io.Writer, node ast.Node, entering bool) ast.Wal
 	case *ast.Hardbreak:
 		// CommonMark strips trailing spaces from a line that starts a paragraph,
 		// and the legacy parser from a line with nothing else on it
-		if isCommonMarkDoc(node) || breakStartsLine(node) {
+		if r.isCommonMark(node) || breakStartsLine(node) {
 			r.outs(w, "\\\n")
 		} else {
 			r.outs(w, "  \n")
@@ -1442,6 +1455,8 @@ func (r *Renderer) RenderNode(w io.Writer, node ast.Node, entering bool) ast.Wal
 // when links are rendered in the footer.
 func (r *Renderer) RenderHeader(_ io.Writer, node ast.Node) {
 	r.emphasisChars = nil
+	r.commonMark = isCommonMarkDoc(node)
+	r.commonMarkKnown = true
 	if r.C != nil && r.C.Flags&renderLinksInFooter != 0 {
 		r.reserveDefinedLabels(node)
 	}

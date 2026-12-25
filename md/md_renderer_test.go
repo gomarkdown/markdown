@@ -1521,4 +1521,15 @@ func TestNestedImagesScaling(t *testing.T) {
 	if strings.TrimSpace(got) != source {
 		t.Fatal("nested images changed")
 	}
+
+	// Deeply nested emphasis containing hard breaks also used to walk up to the
+	// document for every break.
+	const emphN = 40000
+	emphSource := strings.Repeat("*a\\\n", emphN) + "x" + strings.Repeat("*", emphN)
+	emphDoc := parser.NewCommonMark().Parse([]byte(emphSource))
+	start = time.Now()
+	_ = markdown.Render(emphDoc, NewRenderer())
+	if elapsed := time.Since(start); elapsed > 2*time.Second {
+		t.Fatalf("rendering nested emphasis with hard breaks took %s; possible O(n^2) lookup", elapsed)
+	}
 }

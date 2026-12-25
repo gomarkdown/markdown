@@ -73,8 +73,7 @@ func hasSpaceParenTitle(dest []byte) bool {
 // needs <> around a destination that is empty or has spaces or control
 // characters. escapePipe backslash-escapes | in the destination and in the
 // title so a table cell is not split.
-func linkTarget(dest, title []byte, node ast.Node, escapePipe bool) string {
-	commonMark := isCommonMarkDoc(node)
+func linkTarget(dest, title []byte, commonMark, escapePipe bool) string {
 	hasSpace := bytes.ContainsFunc(dest, func(c rune) bool { return c <= ' ' || c == 0x7f })
 	var target string
 	if commonMark && (len(dest) == 0 || hasSpace) {
@@ -104,9 +103,9 @@ func linkTarget(dest, title []byte, node ast.Node, escapePipe bool) string {
 
 // refTarget returns the destination and title of a reference definition. The
 // legacy parser keeps them in source form.
-func refTarget(ref *ast.ReferenceDefinition) string {
-	if isCommonMarkDoc(ref) {
-		return linkTarget(ref.Destination, ref.Title, ref, false)
+func refTarget(ref *ast.ReferenceDefinition, commonMark bool) string {
+	if commonMark {
+		return linkTarget(ref.Destination, ref.Title, true, false)
 	}
 	target := string(ref.Destination)
 	if target == "" {
@@ -154,7 +153,7 @@ func (r *Renderer) image(w io.Writer, node *ast.Image, entering bool) {
 		return
 	}
 	r.outs(w, "](")
-	r.outs(w, linkTarget(node.Destination, node.Title, node, r.inTableCell))
+	r.outs(w, linkTarget(node.Destination, node.Title, r.isCommonMark(node), r.inTableCell))
 	r.outs(w, ")")
 	r.writeAttribute(w, node, false)
 }
@@ -194,12 +193,12 @@ func normalizeLabel(label string, commonMark bool) string {
 // CommonMark takes the first definition of a label, the legacy parser the last.
 func (r *Renderer) reserveDefinedLabels(doc ast.Node) {
 	r.footerLabels = map[string]string{}
-	commonMark := isCommonMarkDoc(doc)
+	commonMark := r.isCommonMark(doc)
 	ast.WalkFunc(doc, func(node ast.Node, entering bool) ast.WalkStatus {
 		if ref, ok := node.(*ast.ReferenceDefinition); ok && entering {
 			key := normalizeLabel(string(ref.Label), commonMark)
 			if _, exists := r.footerLabels[key]; !commonMark || !exists {
-				r.footerLabels[key] = refTarget(ref)
+				r.footerLabels[key] = refTarget(ref, commonMark)
 			}
 		}
 		return ast.GoToNext
@@ -227,16 +226,17 @@ func (r *Renderer) uniqueFooterLabel(label, target string, commonMark bool) stri
 
 // footerLink renders a link whose destination goes to the footer.
 func (r *Renderer) footerLink(w io.Writer, node *ast.Link) {
+	commonMark := r.isCommonMark(node)
 	text := r.appendChildren(nil, node)
-	target := linkTarget(node.Destination, node.Title, node, false)
-	label := r.uniqueFooterLabel(footerLinkLabel(text), target, isCommonMarkDoc(node))
+	target := linkTarget(node.Destination, node.Title, commonMark, false)
+	label := r.uniqueFooterLabel(footerLinkLabel(text), target, commonMark)
 
 	r.outs(w, "[")
 	r.out(w, text)
 	r.outs(w, "]")
 	if label != string(text) {
 		r.outs(w, "["+label+"]")
-	} else if shortcutNeedsBrackets(node) {
+	} else if shortcutNeedsBrackets(node, commonMark) {
 		r.outs(w, "[]")
 	}
 	r.writeAttribute(w, node, false)
@@ -246,8 +246,8 @@ func (r *Renderer) footerLink(w io.Writer, node *ast.Link) {
 // written as [a][] because of what follows: ( would make it an inline link, : a
 // definition, and the legacy parser takes a following (b) as its destination or
 // [b] as its label even after a space.
-func shortcutNeedsBrackets(node *ast.Link) bool {
-	legacy := !isCommonMarkDoc(node)
+func shortcutNeedsBrackets(node *ast.Link, commonMark bool) bool {
+	legacy := !commonMark
 	next := nextNonEmptyNode(node)
 	if text, ok := next.(*ast.Text); ok && (text.Literal[0] == '(' || text.Literal[0] == ':') {
 		return true
@@ -273,8 +273,8 @@ func shortcutNeedsBrackets(node *ast.Link) bool {
 
 // canBeInFooter returns true if the destination of a link can be in a reference
 // definition. The legacy parser doesn't take one that is empty or has spaces.
-func canBeInFooter(node *ast.Link) bool {
-	return isCommonMarkDoc(node) ||
+func canBeInFooter(node *ast.Link, commonMark bool) bool {
+	return commonMark ||
 		(len(node.Destination) != 0 && !bytes.ContainsAny(node.Destination, " \t\r\n"))
 }
 
@@ -282,7 +282,8 @@ func (r *Renderer) link(w io.Writer, node *ast.Link, entering bool) ast.WalkStat
 	if node.NoteID != 0 {
 		return onEnter(entering, func() { r.outs(w, "[^"+string(node.Destination)+"]") })
 	}
-	if r.C != nil && r.C.Flags&renderLinksInFooter != 0 && canBeInFooter(node) {
+	commonMark := r.isCommonMark(node)
+	if r.C != nil && r.C.Flags&renderLinksInFooter != 0 && canBeInFooter(node, commonMark) {
 		return onEnter(entering, func() { r.footerLink(w, node) })
 	}
 	if entering {
@@ -292,7 +293,7 @@ func (r *Renderer) link(w io.Writer, node *ast.Link, entering bool) ast.WalkStat
 	if len(node.DeferredID) > 0 {
 		if bytes.EqualFold(linkPlainText(node), node.DeferredID) {
 			r.outs(w, "]")
-			if shortcutNeedsBrackets(node) {
+			if shortcutNeedsBrackets(node, commonMark) {
 				r.outs(w, "[]")
 			}
 		} else {
@@ -304,7 +305,7 @@ func (r *Renderer) link(w io.Writer, node *ast.Link, entering bool) ast.WalkStat
 	}
 
 	r.outs(w, "](")
-	r.outs(w, linkTarget(node.Destination, node.Title, node, r.inTableCell))
+	r.outs(w, linkTarget(node.Destination, node.Title, commonMark, r.inTableCell))
 	r.outs(w, ")")
 	r.writeAttribute(w, node, false)
 	return ast.GoToNext
