@@ -189,7 +189,12 @@ func (p *Parser) getRef(refid string) (ref *reference, found bool) {
 	if p.Opts.Flags&CommonMark != 0 {
 		ref, found = p.refs[commonMarkLabel([]byte(refid))]
 	} else {
-		ref, found = p.refs[refLabelKey(refid)]
+		key := textutil.LegacyLabel(refid)
+		// A whitespace-only label must not match an empty footnote [^].
+		if key == "" && refid != "" {
+			return nil, false
+		}
+		ref, found = p.refs[key]
 	}
 	return ref, found
 }

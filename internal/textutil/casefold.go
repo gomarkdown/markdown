@@ -6,11 +6,25 @@ import (
 )
 
 // CommonMarkLabel returns the key used to match CommonMark reference labels.
+// CommonMarkLabel returns the normalized form of a link reference label:
+// trimmed, with each run of ASCII whitespace collapsed to a single space and
+// Unicode full case-folded.
 func CommonMarkLabel(label string) string {
+	return CaseFold(collapseLabelSpace(label))
+}
+
+// LegacyLabel returns the normalized form of a legacy reference label:
+// trimmed, with each run of ASCII whitespace collapsed to a single space and
+// lowercased (without Unicode full case folding).
+func LegacyLabel(label string) string {
+	return strings.ToLower(collapseLabelSpace(label))
+}
+
+func collapseLabelSpace(label string) string {
 	words := strings.FieldsFunc(label, func(r rune) bool {
 		return r == ' ' || r == '\t' || r == '\n' || r == '\r'
 	})
-	return CaseFold(strings.Join(words, " "))
+	return strings.Join(words, " ")
 }
 
 // CaseFold returns a key for Unicode default caseless matching. SimpleFold

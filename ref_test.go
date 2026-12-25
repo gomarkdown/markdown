@@ -193,4 +193,11 @@ func TestReferenceLabelWhitespace(t *testing.T) {
 		"![foo][a  b]\n\n[a b]: /img.png\n",
 		"<p><img src=\"/img.png\" alt=\"foo\"></p>\n",
 	}, TestParams{extensions: parser.CommonExtensions})
+
+	// A whitespace-only label must not match an empty footnote [^].
+	doTestsParam(t, []string{
+		"[^] and [   ]\n\n[^]: fn text\n",
+		"<p><sup class=\"footnote-ref\" id=\"fnref:\"><a href=\"#fn:\">1</a></sup> and [   ]</p>\n\n" +
+			"<div class=\"footnotes\">\n\n<hr>\n\n<ol>\n<li id=\"fn:\">fn text</li>\n</ol>\n\n</div>\n",
+	}, TestParams{extensions: parser.CommonExtensions | parser.Footnotes})
 }

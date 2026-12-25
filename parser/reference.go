@@ -2,7 +2,6 @@ package parser
 
 import (
 	"bytes"
-	"strings"
 
 	"github.com/gomarkdown/markdown/ast"
 	"github.com/gomarkdown/markdown/internal/textutil"
@@ -23,18 +22,6 @@ type reference struct {
 	text []byte // only gets populated by refOverride feature with Reference.Text
 
 	overridden bool // comes from ReferenceOverride
-}
-
-// refLabelKey is the map key a reference label is stored and looked up
-// under: lowercased, with each run of whitespace collapsed to a single
-// space, so a definition and a use that space the label differently
-// still match. CommonMark mode folds case more aggressively; see
-// commonMarkLabel.
-func refLabelKey(label string) string {
-	words := strings.FieldsFunc(label, func(r rune) bool {
-		return r == ' ' || r == '\t' || r == '\n' || r == '\r'
-	})
-	return strings.ToLower(strings.Join(words, " "))
 }
 
 // Check whether or not data starts with a reference link.
@@ -130,7 +117,7 @@ func isReference(p *Parser, data []byte, tabSize int) int {
 	// Labels match case-insensitively, with consecutive internal
 	// whitespace collapsed to a single space. A label of only
 	// whitespace is not a reference (a footnote may be empty).
-	id := refLabelKey(string(data[idOffset:idEnd]))
+	id := textutil.LegacyLabel(string(data[idOffset:idEnd]))
 	if noteID == 0 && id == "" {
 		return 0
 	}

@@ -1026,6 +1026,9 @@ func (r *Renderer) code(w io.Writer, node *ast.Code) {
 // parser turns a multi-line code span with a delimiter of 3 backticks into a
 // code block, so 3 is not used.
 func codeDelimiterLength(literal []byte) int {
+	if bytes.IndexByte(literal, '`') < 0 {
+		return 1
+	}
 	used := map[int]bool{3: true}
 	for i := 0; i < len(literal); i++ {
 		if literal[i] == '`' {
