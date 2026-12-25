@@ -370,6 +370,52 @@ func TestStrikeThrough(t *testing.T) {
 	doTestsInline(t, tests)
 }
 
+// Delimiters in a code span don't close emphasis.
+func TestEmphasisAroundCodeSpan(t *testing.T) {
+	var tests = []string{
+		"**all ``**/*.go`` files**\n",
+		"<p><strong>all <code>**/*.go</code> files</strong></p>\n",
+
+		"*a ``b* ` c`` d*\n",
+		"<p><em>a <code>b* ` c</code> d</em></p>\n",
+
+		"*a `` ` `` b* and `c*`\n",
+		"<p><em>a <code>`</code> b</em> and <code>c*</code></p>\n",
+
+		// in brackets that are not a link
+		"**takes [`**kwargs`] here**\n",
+		"<p><strong>takes [<code>**kwargs</code>] here</strong></p>\n",
+
+		"_takes [`_x`] here_\n",
+		"<p><em>takes [<code>_x</code>] here</em></p>\n",
+
+		"*a [ `*` b*\n",
+		"<p><em>a [ <code>*</code> b</em></p>\n",
+
+		"*a [\\* b] c*\n",
+		"<p><em>a [* b] c</em></p>\n",
+
+		"**[``]``** closes ``[``\n",
+		"<p><strong>[<code>]</code></strong> closes <code>[</code></p>\n",
+
+		// in the text of a link, next to one with a title
+		"*see [a*b](/u \"t\") here*\n",
+		"<p><em>see <a href=\"/u\" title=\"t\">a*b</a> here</em></p>\n",
+
+		// a backtick in a link is not the start of a code span
+		"[it`s](u) and *a [b* c] and `d`\n",
+		"<p><a href=\"u\">it`s</a> and <em>a [b</em> c] and <code>d</code></p>\n",
+
+		// a backtick without a closing one is text
+		"*a ` b* c\n",
+		"<p><em>a ` b</em> c</p>\n",
+
+		"*a [`` b*] c\n",
+		"<p><em>a [`` b</em>] c</p>\n",
+	}
+	doTestsInline(t, tests)
+}
+
 func TestCodeSpan(t *testing.T) {
 	var tests = []string{
 		"`source code`\n",
