@@ -198,6 +198,11 @@ func link(p *Parser, data []byte, offset int) (int, ast.Node) {
 	// shortcut reference style link or reference or inline footnote
 	default:
 		if t == linkInlineFootnote {
+			// The text of a footnote is parsed on its own, so p.nesting
+			// doesn't limit inline footnotes in inline footnotes.
+			if p.noteNesting >= p.maxNesting {
+				return 0, nil
+			}
 			textHasNl := bytes.IndexByte(data[1:txtE], '\n') >= 0
 			id := referenceID(data, txtE, textHasNl, false)
 			footnoteNode = &ast.ListItem{}
@@ -222,8 +227,9 @@ func link(p *Parser, data []byte, offset int) (int, ast.Node) {
 			// Two inline notes with the same text (or the same first
 			// 16 slug characters) get different fragments.
 			ref := &reference{
-				link:  fragment,
-				title: id,
+				link:    fragment,
+				title:   id,
+				nesting: p.noteNesting + 1,
 			}
 			p.addNote(ref, footnoteNode)
 

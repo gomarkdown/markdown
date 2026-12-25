@@ -17,6 +17,7 @@ type reference struct {
 	noteID   int // 0 if not a footnote ref
 	hasBlock bool
 	footnote ast.Node // a link to the Item node within a list of footnotes
+	nesting  int      // how many inline footnotes deep an inline footnote is
 
 	text []byte // only gets populated by refOverride feature with Reference.Text
 
