@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"io"
+	"regexp"
 	"strings"
 
 	"github.com/gomarkdown/markdown/ast"
@@ -97,6 +98,10 @@ func closeTOCLevels(buf *bytes.Buffer, n int) {
 	buf.WriteString(strings.Repeat("</li>\n</ul>", n))
 }
 
+// anchorTagRe matches an HTMLSpan that is an <a> or </a> tag, or a URL and the
+// closing tag, which the parser puts in one span: http://a.com</a>.
+var anchorTagRe = regexp.MustCompile(`(?is)^</?a[\s/>].*|^([^<]+)</a>$`)
+
 func (r *Renderer) writeTOC(w io.Writer, doc ast.Node) {
 	var buf bytes.Buffer
 	inHeading := false
@@ -140,6 +145,14 @@ func (r *Renderer) writeTOC(w io.Writer, doc ast.Node) {
 				return ast.GoToNext
 			case *ast.Citation, *ast.CrossReference, *ast.Index:
 				return ast.SkipChildren
+			case *ast.HTMLSpan:
+				// the same for a raw link or an anchor such as <a name="x"></a>
+				span := *node
+				span.Literal = anchorTagRe.ReplaceAll(node.Literal, []byte("$1"))
+				if len(span.Literal) == 0 {
+					return ast.GoToNext
+				}
+				return r.RenderNode(&buf, &span, entering)
 			}
 			return r.RenderNode(&buf, node, entering)
 		}
