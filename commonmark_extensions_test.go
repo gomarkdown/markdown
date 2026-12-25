@@ -123,6 +123,30 @@ func TestTablePipeOnlyRows(t *testing.T) {
 	}
 }
 
+// A cell after a colspan belongs to the column after the ones it covers: it has
+// the alignment of that column, and it can be empty.
+func TestTableCellsAfterColspan(t *testing.T) {
+	const head = "|a|b|c|d|\n|:--|:-:|--:|---|\n"
+	tests := []struct{ row, want string }{
+		{"| wide || 5 | x |", `<td align="left" colspan="2">wide</td>` + "\n" + `<td align="right">5</td>` + "\n<td>x</td>\n"},
+		{"| wide || | x |", `<td align="left" colspan="2">wide</td>` + "\n" + `<td align="right"></td>` + "\n<td>x</td>\n"},
+		{"| wide ||", `<td align="left" colspan="2">wide</td>` + "\n" + `<td align="right"></td>` + "\n<td></td>\n"},
+		{"| a | wide || x |", `<td align="left">a</td>` + "\n" + `<td align="center" colspan="2">wide</td>` + "\n<td>x</td>\n"},
+		{"| a || b ||", `<td align="left" colspan="2">a</td>` + "\n" + `<td align="right" colspan="2">b</td>` + "\n"},
+		// a row that is too wide keeps its text
+		{"| a |||| b |", `<td align="left" colspan="4">a</td>` + "\n<td>b</td>\n"},
+	}
+	for _, test := range tests {
+		// with and without a newline after the last row
+		for _, end := range []string{"\n", ""} {
+			got := string(ToHTML([]byte(head+test.row+end), parser.NewWithExtensions(parser.Tables), nil))
+			if want := "<tbody>\n<tr>\n" + test.want + "</tr>\n"; !strings.Contains(got, want) {
+				t.Errorf("%q\nwant:\n%s\ngot:\n%s", test.row+end, want, got)
+			}
+		}
+	}
+}
+
 // In CommonMark mode a line without a pipe is a row, as in GFM example 202. It
 // ends the table only at a blank line, at the start of another block, or as a
 // lazy continuation line of a container.
