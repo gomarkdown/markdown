@@ -29,6 +29,16 @@ func TestPrefixHeaderSpaceIdExtension(t *testing.T) {
 	doTestsParam(t, tests, TestParams{extensions: parser.SpaceHeadings | parser.HeadingIDs})
 }
 
+func TestPrefixHeaderIdAfterBraceInText(t *testing.T) {
+	// a "{#" earlier in the heading text must not hide the trailing {#id}
+	tests := []string{
+		"# Use {#name} for ids {#ids}\n", "<h1 id=\"ids\">Use {#name} for ids</h1>\n",
+		"# Use {#name for ids {#ids}\n", "<h1 id=\"ids\">Use {#name for ids</h1>\n",
+		"# Use {#name} for ids\n", "<h1>Use {#name} for ids</h1>\n",
+	}
+	doTestsParam(t, tests, TestParams{extensions: parser.HeadingIDs})
+}
+
 func TestPrefixHeaderIdExtension(t *testing.T) {
 	doTestsBlock(t, "PrefixHeaderIdExtension.tests", parser.HeadingIDs)
 }
