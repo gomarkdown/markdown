@@ -480,6 +480,14 @@ func TestFencedCodeInListItemIndentation(t *testing.T) {
 		"- a\n\n  ```\n  x\n    y\n  ```\n\n- b\n",
 		"<ul>\n<li><p>a</p>\n\n<pre><code>x\n  y\n</code></pre></li>\n\n<li><p>b</p></li>\n</ul>\n",
 
+		// a fence indented by more than 4 columns in a tight item
+		"  1. a\n     ```sh\n     x\n       y\n     ```\n  2. b\n",
+		"<ol>\n<li>a\n<pre><code class=\"language-sh\">x\n  y\n</code></pre></li>\n<li>b</li>\n</ol>\n",
+
+		// and one that is never closed, which is text
+		"- a\n     ```\n     x\n\n     y\n- b\n",
+		"<ul>\n<li>a\n ```\n x\n\n y</li>\n<li>b</li>\n</ul>\n",
+
 		// other text after a blank line still needs 4 spaces
 		"- a\n\n  b\n",
 		"<ul>\n<li>a</li>\n</ul>\n\n<p>b</p>\n",

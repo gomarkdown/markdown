@@ -333,6 +333,9 @@ func (p *Parser) listItem(data []byte, flags *ast.ListType) int {
 	// leaves a ~~~ fence, a heading, a block quote and a nested item's fence
 	// as text.
 	parseBlocks := false
+	// the columns before the fence that are left after the 4 the item loses.
+	// Inline parsing would keep them in the code.
+	fencePad := 0
 	// A term of a definition list is a single line, so it has no fence.
 	trackFences := p.extensions&FencedCode != 0 && *flags&ast.ListTypeTerm == 0
 	// the first line can start a fence, a heading or a block quote after the
@@ -400,6 +403,9 @@ gatherlines:
 			}
 			if verbatim {
 				writeBlankLines(&raw, &blankLines)
+				if fenceMarker == "" && fencePad > 0 && sublist == 0 {
+					parseBlocks = true
+				}
 				// the lines in the fence lose only the columns before it. So
 				// does the closing line, unless that leaves it indented too
 				// much to close the fence.
@@ -413,6 +419,7 @@ gatherlines:
 				continue
 			}
 			fenceIndent, fenceNest = indent, 0
+			fencePad = textutil.SkipChar(chunk, 0, ' ')
 			opensFence = fenceMarker != ""
 			if opensFence && sublist == 0 && fenceMarker[0] == '~' {
 				parseBlocks = true
