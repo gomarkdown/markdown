@@ -518,12 +518,12 @@ gatherlines:
 			*flags |= ast.ListItemEndOfList
 			break gatherlines
 
-		// a fence after an empty line is part of this item if it is
-		// indented to its content
-		case blankLines > 0 && opensFence && indent >= contentIndent:
+		// a line after an empty line is part of this item if it is
+		// indented to its content. In a definition list only a fence is.
+		case blankLines > 0 && indent >= contentIndent && (opensFence || *flags&ast.ListTypeDefinition == 0):
 			*flags |= ast.ListItemContainsBlock
 
-		// anything following an empty line is only part
+		// anything else following an empty line is only part
 		// of this item if it is indented 4 spaces
 		// (regardless of the indentation of the beginning of the item)
 		case blankLines > 0 && indent < 4:
