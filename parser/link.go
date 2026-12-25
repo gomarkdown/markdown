@@ -44,6 +44,17 @@ func referenceID(data []byte, end int, multiline, trimFootnoteMarker bool) []byt
 	return id.Bytes()
 }
 
+// isReference reports whether the link text data[1:end] is the label of a
+// reference or one that ReferenceOverride resolves.
+func (p *Parser) isReference(data []byte, end int, nested bool) bool {
+	if nested && p.ReferenceOverride == nil {
+		return false
+	}
+	multiline := bytes.IndexByte(data[1:end], '\n') >= 0
+	_, ok := p.getRef(string(referenceID(data, end, multiline, false)))
+	return ok
+}
+
 func link(p *Parser, data []byte, offset int) (int, ast.Node) {
 	// no links allowed inside regular links, footnote, and deferred footnotes
 	if p.InsideLink && (offset > 0 && data[offset-1] == '[' || len(data)-1 > offset && data[offset+1] == '^') {
@@ -120,10 +131,19 @@ func link(p *Parser, data []byte, offset int) (int, ast.Node) {
 		}
 	}
 
+	// `[text] (url)` is a link, but in `[text] (an aside)` the parentheses are
+	// text, and so they are after the text of a reference
+	if i > txtE+1 && textutil.ByteAt(data, i, '(') && (t == linkNormal || t == linkImg) {
+		end, l, ti, ok := parseInlineLink(p, data, i)
+		if ok && !bytes.ContainsAny(l, " \t\n\r\f\v") && !p.isReference(data, txtE, nested) {
+			i, link, title, inlineDone = end, l, ti, true
+		}
+	}
+
 	// inline style link
 	switch {
 	case inlineDone:
-	case (t == linkNormal || t == linkImg) && textutil.ByteAt(data, i, '('):
+	case i == txtE+1 && (t == linkNormal || t == linkImg) && textutil.ByteAt(data, i, '('):
 		var ok bool
 		i, link, title, ok = parseInlineLink(p, data, i)
 		if !ok {

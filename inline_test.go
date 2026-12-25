@@ -1103,6 +1103,24 @@ func TestImageDescriptionUnescape(t *testing.T) {
 	})
 }
 
+// With a space before it, `(url)` is still the destination of a link, but an
+// aside in parentheses is text.
+func TestLinkTextBeforeAside(t *testing.T) {
+	doLinkTestsInline(t, []string{
+		"[t] (/u) [t]\n(/u \"title\")\n",
+		"<p><a href=\"/u\">t</a> <a href=\"/u\" title=\"title\">t</a></p>\n",
+
+		"a [regular expression] (aka \"regex\")\n\n[regular expression]: /re\n",
+		"<p>a <a href=\"/re\">regular expression</a> (aka &quot;regex&quot;)</p>\n",
+
+		"[ref] (see the docs) [ref] (unclosed\n\n[ref]: /u\n",
+		"<p><a href=\"/u\">ref</a> (see the docs) <a href=\"/u\">ref</a> (unclosed</p>\n",
+
+		"fix [skip ci] (by Jane Doe) ![logo]\n(our new logo)\n",
+		"<p>fix [skip ci] (by Jane Doe) ![logo]\n(our new logo)</p>\n",
+	})
+}
+
 // As in CommonMark, a title can be in parentheses, which it can only have
 // escaped. Otherwise they stay part of the destination.
 func TestLinkTitleInParentheses(t *testing.T) {
