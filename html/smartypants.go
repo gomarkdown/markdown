@@ -21,6 +21,10 @@ type SPRenderer struct {
 	inDoubleQuote bool
 	callbacks     [256]smartCallback
 	tmp           bytes.Buffer // reused by Process for each callback's output
+	// plainText is set while writing text that cannot contain markup, such
+	// as image alt text or a document title. A fraction then keeps its
+	// &frasl; but drops the <sup> and <sub> around it.
+	plainText bool
 }
 
 func wordBoundary(c byte) bool { return c == 0 || isSpace(c) || isPunctuation(c) }
@@ -235,11 +239,19 @@ func (r *SPRenderer) smartNumberGeneric(out *bytes.Buffer, previousChar byte, te
 			return 0
 		}
 		if len(text) == denEnd || wordBoundary(text[denEnd]) && text[denEnd] != '/' {
-			out.WriteString("<sup>")
+			if !r.plainText {
+				out.WriteString("<sup>")
+			}
 			out.Write(text[:numEnd])
-			out.WriteString("</sup>&frasl;<sub>")
+			if r.plainText {
+				out.WriteString("&frasl;")
+			} else {
+				out.WriteString("</sup>&frasl;<sub>")
+			}
 			out.Write(text[denStart:denEnd])
-			out.WriteString("</sub>")
+			if !r.plainText {
+				out.WriteString("</sub>")
+			}
 			return denEnd - 1
 		}
 	}
@@ -323,6 +335,14 @@ func NewSmartypantsRenderer(flags Flags) *SPRenderer {
 // Process is the entry point of the Smartypants renderer.
 func (r *SPRenderer) Process(w io.Writer, text []byte) {
 	r.process(w, text, 0)
+}
+
+// processPlain is process for text that cannot contain markup, such as
+// image alt text or a document title.
+func (r *SPRenderer) processPlain(w io.Writer, text []byte, previous byte) {
+	r.plainText = true
+	r.process(w, text, previous)
+	r.plainText = false
 }
 
 // process is Process for text that comes after the character previous, or 0

@@ -833,6 +833,27 @@ func TestCommonMarkImageAltHardBreakIsNotATag(t *testing.T) {
 	}
 }
 
+func TestSmartFractionInAltTextAndTitleIsNotMarkup(t *testing.T) {
+	// Alt text is an attribute value and a title cannot hold markup, so a
+	// smart fraction there must not write <sup> and <sub> tags. In body
+	// text it still does.
+	r := html.NewRenderer(html.RendererOptions{Flags: html.CommonFlags})
+	got := string(ToHTML([]byte("![1/2 cup](/i) and 1/2 cup\n"), parser.New(), r))
+	want := `<p><img src="/i" alt="1&frasl;2 cup"> and <sup>1</sup>&frasl;<sub>2</sub> cup</p>` + "\n"
+	if got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+
+	r = html.NewRenderer(html.RendererOptions{
+		Flags: html.CompletePage | html.CommonFlags,
+		Title: "1/2 cup",
+	})
+	got = string(Render(&ast.Document{}, r))
+	if !bytes.Contains([]byte(got), []byte("<title>1&frasl;2 cup</title>")) {
+		t.Errorf("title contains fraction markup\n%s", got)
+	}
+}
+
 func TestSafelinkAllowsRelativeLinks(t *testing.T) {
 	for _, input := range []string{"[x](#a)", "[x](foo.md)", "[x](/?q=1)", "[x](./a)"} {
 		got := string(ToHTML([]byte(input+"\n"), parser.New(), html.NewRenderer(html.RendererOptions{Flags: html.Safelink})))

@@ -54,7 +54,9 @@ func (r *Renderer) writeDocumentHeader(w io.Writer) {
 	var title bytes.Buffer
 	EscapeHTML(&title, []byte(r.Opts.Title))
 	if r.Opts.Flags&Smartypants != 0 {
-		r.sr.process(w, title.Bytes(), ' ')
+		// A title cannot hold markup either, so a smart fraction in it
+		// must not write <sup> and <sub> tags.
+		r.sr.processPlain(w, title.Bytes(), ' ')
 	} else {
 		title.WriteTo(w)
 	}
