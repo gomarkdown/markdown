@@ -690,6 +690,16 @@ func TestHrefTargetBlank(t *testing.T) {
 		"[foo](../bar)\n",
 		"<p><a href=\"../bar\">foo</a></p>\n",
 
+		"[foo](bar.html)\n",
+		"<p><a href=\"bar.html\">foo</a></p>\n",
+
+		"[foo](bar/a:b)\n",
+		"<p><a href=\"bar/a:b\">foo</a></p>\n",
+
+		"[foo](?q=1)\n",
+		"<p><a href=\"?q=1\">foo</a></p>\n",
+
+		// external link
 		"[foo](http://example.com)\n",
 		"<p><a href=\"http://example.com\" target=\"_blank\">foo</a></p>\n",
 	}
