@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"io"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/gomarkdown/markdown/ast"
@@ -562,6 +563,72 @@ func TestSuperSubscriptEscapeHTML(t *testing.T) {
 	if got != want {
 		t.Errorf("got  %q\nwant %q", got, want)
 	}
+}
+
+// An automatic heading id is made from the text of the heading, not from its
+// markup: a link target, a reference label or an HTML tag isn't part of it.
+// Headings without those keep their ids.
+func TestAutoHeadingIDIgnoresLinkAndHTMLMarkup(t *testing.T) {
+	tests := []struct {
+		input string
+		ids   []string
+	}{
+		{"## [Setup](http://x.example/)\n", []string{"setup"}},
+		{"## Go <b>bold</b> now\n", []string{"go-bold-now"}},
+		// "<5 m>" is not a tag, so the heading has no markup and keeps its id
+		{"## Range <5 m>\n", []string{"range-5-m"}},
+		{"## Setup <<1>>\n", []string{"setup-1"}},
+		{"## Using `make` and [docs](https://d.example/)\n", []string{"using-make-and-docs"}},
+		{"## See [docs][ref]\n\n[ref]: http://r.example/\n", []string{"see-docs"}},
+		{"## ![logo](x.png) Setup\n", []string{"logo-setup"}},
+		// the second heading gets the suffix, as the first one now has the same id
+		{"## [Setup](/u)\n\n## Setup\n", []string{"setup", "setup-1"}},
+		// no text in the link: the id is the one from the markup, as before
+		{"## [](/x)\n", []string{"x"}},
+		{"## [&copy;](/c)\n", []string{"copy-c"}},
+		// no markup: the ids are the same as before
+		{"## Q&amp;A\n", []string{"q-amp-a"}},
+	}
+	for _, test := range tests {
+		for _, p := range []*parser.Parser{
+			parser.NewWithExtensions(parser.CommonExtensions | parser.AutoHeadingIDs),
+			parser.NewCommonMarkWithExtensions(parser.CommonExtensions | parser.AutoHeadingIDs),
+		} {
+			if got := headingIDs(ToHTML([]byte(test.input), p, nil)); !reflect.DeepEqual(got, test.ids) {
+				t.Errorf("%q: want ids %q, got %q", test.input, test.ids, got)
+			}
+		}
+	}
+	// a footnote reference counts as its number
+	fn := parser.NewWithExtensions(parser.CommonExtensions | parser.AutoHeadingIDs | parser.Footnotes)
+	if got := headingIDs(ToHTML([]byte("## Intro[^1] [link](/u)\n\n[^1]: note\n"), fn, nil)); !reflect.DeepEqual(got, []string{"intro-1-link"}) {
+		t.Errorf("footnote: got %q", got)
+	}
+	// the visible text of Mmark nodes counts
+	for input, want := range map[string]string{
+		"## [Setup](/u) [@!RFC1035]\n": "setup-rfc1035",
+		"## [Setup](/u) (#ref)\n":      "setup-ref",
+		"## [Setup](/u) <<1>>\n":       "setup-1",
+	} {
+		mm := parser.NewWithExtensions(parser.CommonExtensions | parser.AutoHeadingIDs | parser.Mmark)
+		if got := headingIDs(ToHTML([]byte(input), mm, nil)); !reflect.DeepEqual(got, []string{want}) {
+			t.Errorf("%q: want id %q, got %q", input, want, got)
+		}
+	}
+	// an explicit {#id} is still the id
+	p := parser.NewWithExtensions(parser.CommonExtensions | parser.AutoHeadingIDs)
+	if got := headingIDs(ToHTML([]byte("## [Setup](/u) {#custom}\n"), p, nil)); !reflect.DeepEqual(got, []string{"custom"}) {
+		t.Errorf("explicit id: got %q", got)
+	}
+}
+
+// headingIDs returns the ids of the h2 headings in the HTML, in order.
+func headingIDs(out []byte) []string {
+	var ids []string
+	for _, part := range strings.Split(string(out), `<h2 id="`)[1:] {
+		ids = append(ids, part[:strings.IndexByte(part, '"')])
+	}
+	return ids
 }
 
 func TestHeadingIDPrefixMatchesTOCAndSurvivesRerender(t *testing.T) {
