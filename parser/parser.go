@@ -6,7 +6,6 @@ package parser
 import (
 	"bytes"
 	"strconv"
-	"strings"
 
 	"github.com/gomarkdown/markdown/ast"
 	"github.com/gomarkdown/markdown/internal/textutil"
@@ -185,11 +184,12 @@ func (p *Parser) getRef(refid string) (ref *reference, found bool) {
 				overridden: true}, true
 		}
 	}
-	// refs are case insensitive
+	// Labels match case-insensitively, with consecutive internal
+	// whitespace collapsed to a single space.
 	if p.Opts.Flags&CommonMark != 0 {
 		ref, found = p.refs[commonMarkLabel([]byte(refid))]
 	} else {
-		ref, found = p.refs[strings.ToLower(refid)]
+		ref, found = p.refs[refLabelKey(refid)]
 	}
 	return ref, found
 }
