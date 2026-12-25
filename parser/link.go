@@ -109,9 +109,24 @@ func link(p *Parser, data []byte, offset int) (int, ast.Node) {
 	// (this is much more lax than original markdown syntax)
 	i = textutil.SkipWhile(data, i, IsSpace)
 
+	// `[^1](c)` is a link with the text `^1`, as in CommonMark. `[^1] (c)` and
+	// `[^1](a b)` are a footnote and text. `^[x](c)` is a caret and a link.
+	inlineDone := false
+	if i == txtE+1 && textutil.ByteAt(data, i, '(') {
+		if t == linkInlineFootnote {
+			return 0, nil
+		}
+		if t == linkDeferredFootnote {
+			if end, l, ti, ok := parseInlineLink(p, data, i); ok && !bytes.ContainsAny(l, " \t\n") {
+				i, link, title, t, inlineDone = end, l, ti, linkNormal, true
+			}
+		}
+	}
+
 	// inline style link
 	switch {
-	case textutil.ByteAt(data, i, '('):
+	case inlineDone:
+	case (t == linkNormal || t == linkImg) && textutil.ByteAt(data, i, '('):
 		var ok bool
 		i, link, title, ok = parseInlineLink(p, data, i)
 		if !ok {
