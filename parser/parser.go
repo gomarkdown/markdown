@@ -74,7 +74,7 @@ type Parser struct {
 	// codeSpans remembers where the backtick run under the inline cursor
 	// closes, so retrying it from each of its bytes does not rescan the
 	// rest of the input each time.
-	codeSpans codeSpanCache
+	codeSpans codeSpanIndex
 
 	// spaces remembers the space run under the inline cursor, since the
 	// line-break callback fires for every space in it.

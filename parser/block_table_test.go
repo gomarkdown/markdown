@@ -11,7 +11,7 @@ import (
 
 // skipCodeSpanNaive is the retry the inline parser performs byte by byte:
 // try the whole backtick run, then the run minus its first backtick, and so
-// on. skipCodeSpan must find the same cell separators in one pass.
+// on. skipCodeSpan must find the same cell separators with its index.
 func skipCodeSpanNaive(data []byte, i int) int {
 	if data[i] != '`' || isEscape(data, i) {
 		return i
@@ -45,7 +45,7 @@ func TestSkipCodeSpanMatchesInlineRetry(t *testing.T) {
 		for i := range data {
 			data[i] = alphabet[rng.Intn(len(alphabet))]
 		}
-		got := pipesAfterSkipping(skipCodeSpan, data)
+		got := pipesAfterSkipping(new(codeSpanIndex).skipCodeSpan, data)
 		want := pipesAfterSkipping(skipCodeSpanNaive, data)
 		if len(got) != len(want) {
 			t.Fatalf("%q: got pipes at %v, want %v", data, got, want)
@@ -64,7 +64,7 @@ func BenchmarkSkipCodeSpanBacktickRun(b *testing.B) {
 	row := []byte("| " + strings.Repeat("`", 4000) + strings.Repeat("a", 4000) + " | c |\n")
 	b.ReportAllocs()
 	for i := 0; i < b.N; i++ {
-		pipesAfterSkipping(skipCodeSpan, row)
+		pipesAfterSkipping(new(codeSpanIndex).skipCodeSpan, row)
 	}
 }
 

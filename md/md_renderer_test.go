@@ -554,6 +554,15 @@ func TestRenderCodeRoundTripLegacy(t *testing.T) {
 	}
 }
 
+// The delimiter doesn't get longer than needed: 3 backticks or more could open
+// a fence, and the emphasis scanner pairs single backticks.
+func TestRenderCodeShortestDelimiter(t *testing.T) {
+	testSameHTML(t, testLegacyParser, "`b\n```\n`\n")
+	testSameHTML(t, testLegacyParser, "*see ` `` * ` now*\n")
+	testRendering(t, &ast.Code{Leaf: ast.Leaf{Literal: []byte("a``b")}}, "`a``b`")
+	testRendering(t, &ast.Code{Leaf: ast.Leaf{Literal: []byte("a`b``c")}}, "````a`b``c````")
+}
+
 func TestRenderCodeEmpty(t *testing.T) {
 	testRendering(t, &ast.Code{}, "")
 }

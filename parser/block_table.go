@@ -7,31 +7,18 @@ import (
 	"github.com/gomarkdown/markdown/internal/textutil"
 )
 
-// skipCodeSpan returns the closing backtick index, allowing table scanners to
-// ignore pipes inside code. It returns i when no span starts there.
-func skipCodeSpan(data []byte, i int) int {
+// skipCodeSpan returns the closing backtick index of the code span that starts
+// at data[i], allowing table scanners to ignore pipes inside code. It returns i
+// when no span starts there. The scanners then continue with the next byte, and
+// so try the shorter suffixes of the run like the inline parser.
+func (c *codeSpanIndex) skipCodeSpan(data []byte, i int) int {
 	if data[i] != '`' || isEscape(data, i) {
 		return i
 	}
-	// If no later run reaches the opener length, the inline parser retries
-	// shorter suffixes of the opener, so the longest later run wins.
-	k := textutil.SkipChar(data, i, '`') - i
-	best, bestEnd := 0, i+k-1
-	run := 0
-	for j := i + k; j < len(data); j++ {
-		if data[j] != '`' {
-			run = 0
-			continue
-		}
-		run++
-		if run == k {
-			return j
-		}
-		if run > best {
-			best, bestEnd = run, j
-		}
+	if _, end := c.closer(data, i); end > 0 {
+		return end - 1
 	}
-	return bestEnd
+	return i
 }
 
 // padCell reports whether a row with too few cells can get another empty one,
@@ -60,6 +47,7 @@ func (p *Parser) tableRow(data []byte, columns []ast.CellAlignFlags, header bool
 	i = textutil.SkipCharN(data, i, '|', 1)
 
 	n := len(data)
+	var codeSpans codeSpanIndex
 	for cells := 0; cells < len(columns) && i < n; cells++ {
 		colspan := 0
 		i = textutil.SkipChar(data, i, ' ')
@@ -69,7 +57,7 @@ func (p *Parser) tableRow(data []byte, columns []ast.CellAlignFlags, header bool
 		padding := i >= n || data[i] == '\n'
 
 		for i < n && (data[i] != '|' || isEscape(data, i)) && data[i] != '\n' {
-			i = skipCodeSpan(data, i)
+			i = codeSpans.skipCodeSpan(data, i)
 			i++
 		}
 
@@ -208,8 +196,9 @@ func (p *Parser) tableStart(data []byte) (header []byte, size int, columns []ast
 	}
 	// Scan only the header line: a backtick with no closing delimiter on
 	// this line must not pair with one further down the document.
+	var codeSpans codeSpanIndex
 	for i = 0; i < lineEnd; i++ {
-		i = skipCodeSpan(data[:lineEnd], i)
+		i = codeSpans.skipCodeSpan(data[:lineEnd], i)
 
 		if data[i] == '|' && !isEscape(data, i) {
 			colCount++
