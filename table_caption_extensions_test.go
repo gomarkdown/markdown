@@ -64,3 +64,20 @@ func TestCaptionHardLineBreak(t *testing.T) {
 		}
 	}
 }
+
+// References are defined after the caption that uses them.
+func TestCaptionReferences(t *testing.T) {
+	for _, block := range []string{
+		"| a |\n|---|\n| 1 |\nTable: ",
+		"```\nx\n```\nFigure: ",
+		"> x\n\nQuote: ",
+		"!---\nx\n!---\nFigure: ",
+	} {
+		input := block + "see [docs][d][^n]\n\n[d]: /docs\n[^n]: note\n"
+		got := runMarkdown(input, TestParams{extensions: parser.CommonExtensions | parser.Mmark | parser.Footnotes})
+		want := `<figcaption>see <a href="/docs">docs</a><sup class="footnote-ref" id="fnref:n"><a href="#fn:n">1</a></sup></figcaption>`
+		if !strings.Contains(got, want) {
+			t.Errorf("input %q: got %q, want it to contain %q", input, got, want)
+		}
+	}
+}

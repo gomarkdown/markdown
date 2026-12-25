@@ -169,8 +169,7 @@ func (p *Parser) fencedCodeBlock(data []byte, doRender bool) int {
 	if p.extensions&Mmark != 0 {
 		if captionContent, id, consumed := parseCaption(data[beg:], []byte(captionFigure)); consumed > 0 {
 			figure := &ast.CaptionFigure{HeadingID: id}
-			caption := &ast.Caption{}
-			p.Inline(caption, captionContent)
+			caption := &ast.Caption{Container: ast.Container{Content: captionContent}}
 
 			p.AddBlock(figure)
 			codeBlock.Attribute = figure.Attribute
