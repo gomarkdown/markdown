@@ -1098,22 +1098,31 @@ func (r *Renderer) tableRow(w io.Writer, row ast.Node, escapeDashes bool) {
 	r.outs(w, "\n")
 }
 
-// tableColumnAligns returns the alignment of each column, using the first row.
+// tableColumnAligns returns the alignment of each column of the first row. A
+// colspan cell only has the alignment of its first column, so the others are
+// taken from the rows below.
 func tableColumnAligns(node *ast.Table) []ast.CellAlignFlags {
 	var aligns []ast.CellAlignFlags
+	var known []bool
 	for _, section := range node.GetChildren() {
 		for _, row := range section.GetChildren() {
+			isFirst := aligns == nil
+			col := 0
 			for _, child := range row.GetChildren() {
 				cell, ok := child.(*ast.TableCell)
 				if !ok {
 					continue
 				}
-				aligns = append(aligns, cell.Align)
-				for i := 1; i < cell.ColSpan; i++ {
+				span := max(cell.ColSpan, 1)
+				for i := 0; isFirst && i < span; i++ {
 					aligns = append(aligns, cell.Align)
+					known = append(known, i == 0)
 				}
+				if col < len(aligns) && !known[col] {
+					aligns[col], known[col] = cell.Align, true
+				}
+				col += span
 			}
-			return aligns
 		}
 	}
 	return aligns
