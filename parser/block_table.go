@@ -367,7 +367,7 @@ func (p *Parser) table(data []byte) int {
 			}
 		}
 
-		if pipes == 0 {
+		if p.tableRowEnds(data[rowStart:], pipes) {
 			i = rowStart
 			break
 		}
