@@ -62,7 +62,7 @@ var linkRelNames = []textutil.FlagName[Flags]{
 }
 
 func appendLinkAttrs(attrs []string, flags Flags, link []byte) []string {
-	if isRelativeLink(link) {
+	if isSchemelessPath(link) {
 		return attrs
 	}
 	rels := textutil.FlagNames(flags, linkRelNames)
