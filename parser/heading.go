@@ -314,11 +314,17 @@ func (p *Parser) prefixSpecialHeading(data []byte) int {
 }
 
 func isUnderlinedHeading(data []byte) int {
-	marker := data[0]
+	// up to three leading spaces, as for the other blocks; four would
+	// make the line an indented code block
+	start := textutil.SkipCharN(data, 0, ' ', 3)
+	if start >= len(data) {
+		return 0
+	}
+	marker := data[start]
 	if marker != '=' && marker != '-' {
 		return 0
 	}
-	i := textutil.SkipChar(data, 1, marker)
+	i := textutil.SkipChar(data, start+1, marker)
 	i = textutil.SkipChar(data, i, ' ')
 	if i == len(data) || data[i] == '\n' {
 		if marker == '=' {
