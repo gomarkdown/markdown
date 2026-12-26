@@ -787,6 +787,19 @@ func TestSpaceHeadings(t *testing.T) {
 	doTestsParam(t, tests, TestParams{extensions: parser.SpaceHeadings})
 }
 
+// An ATX heading may be indented by up to three spaces, like the other
+// blocks; four spaces make it an indented code block.
+func TestIndentedPrefixHeading(t *testing.T) {
+	doTestsParam(t, []string{
+		" # one\n", "<h1>one</h1>\n",
+		"  ## two\n", "<h2>two</h2>\n",
+		"   ### three ##\n", "<h3>three</h3>\n",
+		"    # code\n", "<pre><code># code\n</code></pre>\n",
+		">  # quoted\n", "<blockquote>\n<h1>quoted</h1>\n</blockquote>\n",
+		"para\n  # heading\n", "<p>para</p>\n\n<h1>heading</h1>\n",
+	}, TestParams{extensions: parser.CommonExtensions})
+}
+
 func TestCodeInList(t *testing.T) {
 	tests := readTestFile2(t, "code_in_list.test")
 	exts := parser.CommonExtensions
