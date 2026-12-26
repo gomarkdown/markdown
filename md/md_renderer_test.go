@@ -388,6 +388,8 @@ func TestRenderRoundTrips(t *testing.T) {
 		"\\\nb\n",                           // hard line break at the start of a paragraph
 		"- \\\n",                            // and of a list item
 		"a\\\n\\\nb\n",                      // two hard line breaks in a row
+		"a\\\n \\\nb\n",                     // the second break is indented
+		"> a  \n>  \\\n> b\n",               // and in a block quote
 	} {
 		testSameHTMLLinkModes(t, testLegacyParser, source)
 	}
