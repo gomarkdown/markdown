@@ -152,7 +152,7 @@ func scanLinkRef(data []byte, i int) (linkOffset, linkEnd, titleOffset, titleEnd
 		// Without a closing bracket this is not a bracketed destination;
 		// fall through to the whitespace-delimited scan below.
 		for j := i; j < len(data) && data[j] != '\n' && data[j] != '\r'; j++ {
-			if data[j] == '\\' && j+1 < len(data) {
+			if data[j] == '\\' && j+1 < len(data) && data[j+1] != '\n' && data[j+1] != '\r' {
 				j++
 				continue
 			}

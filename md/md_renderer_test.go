@@ -486,6 +486,11 @@ func TestRenderLegacyFooterFallback(t *testing.T) {
 			t.Errorf("rendered %q with a definition: %q", source, output)
 		}
 	}
+	// Legacy destinations with spaces and unbalanced parentheses still round-trip.
+	for _, source := range []string{`[l](/a b\)c)`, `[l](/a b\(c)`} {
+		testSameHTML(t, testLegacyParser, source)
+		testSameHTML(t, testLegacyParser, source, WithRenderInFooter(true))
+	}
 }
 
 func TestRenderCode(t *testing.T) {

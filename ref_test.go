@@ -219,8 +219,11 @@ func TestReferenceAngleDestinationWithSpaces(t *testing.T) {
 		"![foo][bar]\n\n[bar]: <my image.png> 'title'\n",
 		"<p><img src=\"my image.png\" alt=\"foo\" title=\"title\"></p>\n",
 
-		// An unclosed bracket is not a definition.
+		// An unclosed bracket is not a definition, even with a trailing backslash.
 		"[foo][bar]\n\n[bar]: </my uri\n",
 		"<p>[foo][bar]</p>\n\n<p>[bar]: &lt;/my uri</p>\n",
+
+		"[foo][bar]\n\n[bar]: </my uri\\\nx>\n",
+		"<p>[foo][bar]</p>\n\n<p>[bar]: </my uri\\\nx></p>\n",
 	}, TestParams{extensions: parser.CommonExtensions})
 }

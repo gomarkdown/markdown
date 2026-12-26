@@ -79,8 +79,10 @@ func linkTarget(dest, title []byte, commonMark, escapePipe bool) string {
 	hasSpace := bytes.ContainsFunc(dest, func(c rune) bool { return c <= ' ' || c == 0x7f })
 	var target string
 	if (commonMark && (len(dest) == 0 || hasSpace)) || bytes.ContainsAny(dest, " \t") {
+		// Legacy inline link parsing still pairs parentheses inside <...>.
+		parens := !commonMark && !hasBalancedParens(dest)
 		target = "<" + string(backslashEscape(dest, func(_ int, c byte) bool {
-			return c == '\\' || c == '&' || c == '<' || c == '>'
+			return c == '\\' || c == '&' || c == '<' || c == '>' || ((c == '(' || c == ')') && parens)
 		})) + ">"
 	} else {
 		parens := !hasBalancedParens(dest) || (!commonMark && len(title) == 0 && hasSpaceParenTitle(dest))
