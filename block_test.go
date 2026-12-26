@@ -800,6 +800,18 @@ func TestIndentedPrefixHeading(t *testing.T) {
 	}, TestParams{extensions: parser.CommonExtensions})
 }
 
+func TestIndentedSetextHeading(t *testing.T) {
+	doTestsParam(t, []string{
+		"Foo\n ---\n", "<h2>Foo</h2>\n",
+		"Foo\n  ---\n", "<h2>Foo</h2>\n",
+		"Foo\n   ---\n", "<h2>Foo</h2>\n",
+		"Foo\n ===\n", "<h1>Foo</h1>\n",
+		"Foo\n   ===  \n", "<h1>Foo</h1>\n",
+		"> Foo\n>  ---\n", "<blockquote>\n<h2>Foo</h2>\n</blockquote>\n",
+		"Foo\n    ---\n", "<p>Foo\n    ---</p>\n",
+	}, TestParams{extensions: parser.CommonExtensions})
+}
+
 func TestCodeInList(t *testing.T) {
 	tests := readTestFile2(t, "code_in_list.test")
 	exts := parser.CommonExtensions
