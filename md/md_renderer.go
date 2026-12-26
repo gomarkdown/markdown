@@ -690,14 +690,22 @@ func isLegacyImageText(text *ast.Text, commonMark bool) bool {
 	return ok && !commonMark
 }
 
-// breakStartsLine reports whether nothing comes before the line break node on
-// its line.
+// breakStartsLine reports whether only indentation precedes the break on its
+// line. Writing two spaces there would make a blank line and end the paragraph.
 func breakStartsLine(node ast.Node) bool {
-	switch visibleSibling(node, true).(type) {
-	case nil, *ast.Hardbreak, *ast.Softbreak:
-		return true
+	for prev := ast.GetPrevNode(node); prev != nil; prev = ast.GetPrevNode(prev) {
+		switch n := prev.(type) {
+		case *ast.Hardbreak, *ast.Softbreak:
+			return true
+		case *ast.Text:
+			if len(bytes.Trim(n.Literal, " \t")) != 0 {
+				return false
+			}
+		default:
+			return false
+		}
 	}
-	return false
+	return true
 }
 
 // isAtLineStart returns true if text starts a line of a block where a leading
