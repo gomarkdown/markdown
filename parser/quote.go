@@ -44,6 +44,11 @@ func (p *Parser) prefixedBlockContent(data []byte, prefix string) ([]byte, int) 
 			for range pad {
 				raw.WriteByte(' ')
 			}
+		} else if fenceMarker == "" && beg > 0 && p.extensions&Attributes != 0 && isAfterBlockIAL(content) {
+			// an IAL directly after the block belongs to the block, not
+			// to the paragraph inside it: leave it for the block loop
+			end = beg
+			break
 		} else if fenceMarker == "" && terminatesPrefixedBlock(data, beg, end, hasPrefix) {
 			break
 		}

@@ -497,6 +497,13 @@ gatherlines:
 				}
 			}
 
+			// an IAL at the list's own indentation, directly after the
+			// list, belongs to the list: end the list so the block loop
+			// applies it there instead of leaving it in the last item
+		case p.extensions&Attributes != 0 && *flags&ast.ListTypeTerm == 0 && indent <= itemIndent && isAfterBlockIAL(data[line:i]):
+			*flags |= ast.ListItemEndOfList
+			break gatherlines
+
 			// is this a nested prefix heading?
 		case p.isPrefixHeading(chunk), p.isPrefixSpecialHeading(chunk):
 			// if the heading is not indented, it is not nested in the list

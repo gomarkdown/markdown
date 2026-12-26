@@ -189,6 +189,16 @@ func (p *Parser) lastBlock() ast.Node {
 				n = parent
 				continue
 			}
+		case *ast.ListItem:
+			// A nested list leaves the tip on its parent item, but an
+			// IAL after the nested list belongs to that list. The
+			// item's own attributes are not rendered, so they would
+			// be lost.
+			if last := ast.GetLastChild(n); last != nil {
+				if _, ok := last.(*ast.List); ok {
+					return last
+				}
+			}
 		}
 		return n
 	}
