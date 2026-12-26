@@ -215,7 +215,8 @@ func (r *Renderer) HTMLSpan(w io.Writer, span *ast.HTMLSpan) {
 
 func (r *Renderer) linkEnter(w io.Writer, link *ast.Link) {
 	attrs := link.AdditionalAttributes
-	dest := AddAbsPrefix(r.outputDest(link.Destination), r.Opts.AbsolutePrefix)
+	src := r.outputDest(link.Destination)
+	dest := AddAbsPrefix(src, r.Opts.AbsolutePrefix)
 	var hrefBuf bytes.Buffer
 	hrefBuf.WriteString("href=\"")
 	EscapeHTML(&hrefBuf, dest)
@@ -226,7 +227,9 @@ func (r *Renderer) linkEnter(w io.Writer, link *ast.Link) {
 		return
 	}
 
-	attrs = appendLinkAttrs(attrs, r.Opts.Flags, dest)
+	// AbsolutePrefix points a relative link at this site, which doesn't
+	// make it external
+	attrs = appendLinkAttrs(attrs, r.Opts.Flags, src)
 	if len(link.Title) > 0 || (r.commonMark && link.Title != nil) {
 		var titleBuff bytes.Buffer
 		titleBuff.WriteString("title=\"")

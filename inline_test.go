@@ -807,6 +807,23 @@ func TestHrefTargetBlank(t *testing.T) {
 	})
 }
 
+func TestExternalLinkAttrsWithAbsolutePrefix(t *testing.T) {
+	var tests = []string{
+		"[foo](/bar/)\n",
+		"<p><a href=\"https://example.org/bar/\">foo</a></p>\n",
+
+		"[foo](#top)\n",
+		"<p><a href=\"https://example.org/#top\">foo</a></p>\n",
+
+		"[foo](http://example.com)\n",
+		"<p><a href=\"http://example.com\" target=\"_blank\" rel=\"nofollow\">foo</a></p>\n",
+	}
+	doTestsInlineParam(t, tests, TestParams{
+		Flags:           html.HrefTargetBlank | html.NofollowLinks,
+		RendererOptions: html.RendererOptions{AbsolutePrefix: "https://example.org"},
+	})
+}
+
 func TestSafeInlineLink(t *testing.T) {
 	var tests = []string{
 		"[foo](/bar/)\n",
