@@ -412,6 +412,32 @@ func TestAfterBlockAttributes(t *testing.T) {
 
 		"{: .wide}\n|a|\n|-|\n|1|\n\n{: .tbl}\n",
 		"<table class=\"wide tbl\">\n<thead>\n<tr>\n<th>a</th>\n</tr>\n</thead>\n\n<tbody>\n<tr>\n<td>1</td>\n</tr>\n</tbody>\n</table>\n",
+
+		// an IAL directly after a list belongs to the list, as a prefix
+		// attribute list does, not to its last item
+		"- a\n- b\n{: #lst .cls}\n",
+		"<ul id=\"lst\" class=\"cls\">\n<li>a</li>\n<li>b</li>\n</ul>\n",
+
+		"1. a\n2. b\n{: #lst}\n",
+		"<ol id=\"lst\">\n<li>a</li>\n<li>b</li>\n</ol>\n",
+
+		"Term\n: def\n{: #dl .cls}\n",
+		"<dl id=\"dl\" class=\"cls\">\n<dt>Term</dt>\n<dd>def</dd>\n</dl>\n",
+
+		"{#lst}\n- a\n{: .cls}\n\npara\n",
+		"<ul id=\"lst\" class=\"cls\">\n<li>a</li>\n</ul>\n\n<p>para</p>\n",
+
+		// an IAL indented to a nested list belongs to the nested list
+		"- a\n  - b\n  {: #inner}\n",
+		"<ul>\n<li>a\n\n<ul id=\"inner\">\n<li>b</li>\n</ul></li>\n</ul>\n",
+
+		// an IAL directly after a block quote belongs to the quote, as a
+		// prefix attribute list does, not to the paragraph inside it
+		"> quoted\n{: #bq .cls}\n",
+		"<blockquote id=\"bq\" class=\"cls\">\n<p>quoted</p>\n</blockquote>\n",
+
+		"> one\n>\n> two\n{: #bq}\n",
+		"<blockquote id=\"bq\">\n<p>one</p>\n\n<p>two</p>\n</blockquote>\n",
 	}
 	params := TestParams{
 		extensions: parser.CommonExtensions | parser.Attributes,
