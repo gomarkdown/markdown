@@ -136,19 +136,39 @@ func isReference(p *Parser, data []byte, tabSize int) int {
 }
 
 func scanLinkRef(data []byte, i int) (linkOffset, linkEnd, titleOffset, titleEnd, lineEnd int) {
-	// link: whitespace-free sequence, optionally between angle brackets.
-	// The opening '<' is not part of the destination, so remember it before
-	// advancing; checking data[linkOffset] afterwards never sees it.
+	// link: whitespace-free sequence, or a sequence between angle
+	// brackets, which may contain spaces: the brackets delimit it, as in
+	// the inline form [foo](</my uri>). The opening '<' is not part of
+	// the destination, so remember it before advancing; checking
+	// data[linkOffset] afterwards never sees it.
 	bracketed := false
 	if data[i] == '<' {
 		i++
 		bracketed = true
 	}
 	linkOffset = i
-	i = skipUntilAny(data, i, " \t\n\r")
-	linkEnd = i
-	if bracketed && linkEnd > linkOffset && data[linkEnd-1] == '>' {
-		linkEnd--
+	if bracketed {
+		// Scan to the closing '>' on this line, skipping an escaped one.
+		// Without a closing bracket this is not a bracketed destination;
+		// fall through to the whitespace-delimited scan below.
+		for j := i; j < len(data) && data[j] != '\n' && data[j] != '\r'; j++ {
+			if data[j] == '\\' && j+1 < len(data) {
+				j++
+				continue
+			}
+			if data[j] == '>' {
+				linkEnd = j
+				i = j + 1
+				break
+			}
+		}
+	}
+	if linkEnd == 0 {
+		i = skipUntilAny(data, i, " \t\n\r")
+		linkEnd = i
+		if bracketed && linkEnd > linkOffset && data[linkEnd-1] == '>' {
+			linkEnd--
+		}
 	}
 
 	// optional spacer: (space | tab)* (newline | '\'' | '"' | '(' )
