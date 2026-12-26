@@ -42,12 +42,15 @@ func sanitizeHeadingID(text string) string {
 // Note: this function and many that it calls assume that
 // the input buffer ends with a newline.
 func (p *Parser) isPrefixHeading(data []byte) bool {
-	if len(data) > 0 && data[0] != '#' {
+	// up to three leading spaces, as for the other blocks; four would
+	// make the line an indented code block
+	i := textutil.SkipCharN(data, 0, ' ', 3)
+	if i >= len(data) || data[i] != '#' {
 		return false
 	}
 
 	if p.extensions&SpaceHeadings != 0 {
-		level := textutil.SkipCharN(data, 0, '#', 6)
+		level := textutil.SkipCharN(data, i, '#', 6)
 		if level == len(data) || data[level] != ' ' && data[level] != '\t' {
 			return false
 		}
@@ -249,8 +252,9 @@ func (p *Parser) setTextHeadingIDs() {
 }
 
 func (p *Parser) prefixHeading(data []byte) int {
-	level := textutil.SkipCharN(data, 0, '#', 6)
-	i := skipHSpace(data, level)
+	indent := textutil.SkipCharN(data, 0, ' ', 3)
+	level := textutil.SkipCharN(data, indent, '#', 6) - indent
+	i := skipHSpace(data, indent+level)
 	end := skipUntilChar(data, i, '\n')
 	id, attr, textEnd := p.parseHeadingContent(data, i, end)
 	if textEnd > i {
