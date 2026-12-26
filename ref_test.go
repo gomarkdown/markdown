@@ -201,3 +201,26 @@ func TestReferenceLabelWhitespace(t *testing.T) {
 			"<div class=\"footnotes\">\n\n<hr>\n\n<ol>\n<li id=\"fn:\">fn text</li>\n</ol>\n\n</div>\n",
 	}, TestParams{extensions: parser.CommonExtensions | parser.Footnotes})
 }
+
+// A reference destination in angle brackets may contain spaces, like the
+// inline form [foo](</my uri>) and CommonMark mode: the brackets, not
+// whitespace, delimit it.
+func TestReferenceAngleDestinationWithSpaces(t *testing.T) {
+	doTestsParam(t, []string{
+		"[foo][bar]\n\n[bar]: </my uri>\n",
+		"<p><a href=\"/my uri\">foo</a></p>\n",
+
+		"[foo][bar]\n\n[bar]: </my uri> \"title\"\n",
+		"<p><a href=\"/my uri\" title=\"title\">foo</a></p>\n",
+
+		"[bar]\n\n[bar]: <https://example.com/x y> (title)\n",
+		"<p><a href=\"https://example.com/x y\" title=\"title\">bar</a></p>\n",
+
+		"![foo][bar]\n\n[bar]: <my image.png> 'title'\n",
+		"<p><img src=\"my image.png\" alt=\"foo\" title=\"title\"></p>\n",
+
+		// An unclosed bracket is not a definition.
+		"[foo][bar]\n\n[bar]: </my uri\n",
+		"<p>[foo][bar]</p>\n\n<p>[bar]: &lt;/my uri</p>\n",
+	}, TestParams{extensions: parser.CommonExtensions})
+}

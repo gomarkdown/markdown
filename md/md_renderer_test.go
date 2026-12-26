@@ -476,10 +476,11 @@ func TestRenderCommonMarkDestinationWithSpace(t *testing.T) {
 	}
 }
 
-// The legacy parser doesn't take a reference definition with spaces or no
-// destination, so such links stay inline.
+// The legacy parser doesn't take a reference definition with no
+// destination, so such a link stays inline. One with spaces in its
+// destination can go to the footer between angle brackets.
 func TestRenderLegacyFooterFallback(t *testing.T) {
-	for _, source := range []string{`[l](/a b)`, `[l]()`} {
+	for _, source := range []string{`[l]()`} {
 		output := testSameHTML(t, testLegacyParser, source, WithRenderInFooter(true))
 		if strings.Contains(output, "]:") {
 			t.Errorf("rendered %q with a definition: %q", source, output)

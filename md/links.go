@@ -71,12 +71,14 @@ func hasSpaceParenTitle(dest []byte) bool {
 // linkTarget returns the destination and title of a link as written after the
 // label. Both parsers unescape destinations and decode entities. CommonMark
 // needs <> around a destination that is empty or has spaces or control
-// characters. escapePipe backslash-escapes | in the destination and in the
-// title so a table cell is not split.
+// characters; the legacy parser needs them around one with spaces, which
+// would otherwise end the destination (or read as a title). escapePipe
+// backslash-escapes | in the destination and in the title so a table cell is
+// not split.
 func linkTarget(dest, title []byte, commonMark, escapePipe bool) string {
 	hasSpace := bytes.ContainsFunc(dest, func(c rune) bool { return c <= ' ' || c == 0x7f })
 	var target string
-	if commonMark && (len(dest) == 0 || hasSpace) {
+	if (commonMark && (len(dest) == 0 || hasSpace)) || bytes.ContainsAny(dest, " \t") {
 		target = "<" + string(backslashEscape(dest, func(_ int, c byte) bool {
 			return c == '\\' || c == '&' || c == '<' || c == '>'
 		})) + ">"
@@ -112,6 +114,9 @@ func refTarget(ref *ast.ReferenceDefinition, commonMark bool) string {
 		// written as nothing, the title or the next line would be taken as
 		// the destination
 		target = "<>"
+	} else if bytes.ContainsAny(ref.Destination, " \t") {
+		// a bare space would end the destination; the brackets delimit it
+		target = "<" + target + ">"
 	}
 	if len(ref.Title) != 0 {
 		target += " " + quoteTitle(ref.Title, false, false, false)
@@ -271,10 +276,11 @@ func shortcutNeedsBrackets(node *ast.Link, commonMark bool) bool {
 }
 
 // canBeInFooter returns true if the destination of a link can be in a reference
-// definition. The legacy parser doesn't take one that is empty or has spaces.
+// definition. The legacy parser doesn't take one that is empty or spans
+// lines; one with spaces goes between angle brackets.
 func canBeInFooter(node *ast.Link, commonMark bool) bool {
 	return commonMark ||
-		(len(node.Destination) != 0 && !bytes.ContainsAny(node.Destination, " \t\r\n"))
+		(len(node.Destination) != 0 && !bytes.ContainsAny(node.Destination, "\r\n"))
 }
 
 func (r *Renderer) link(w io.Writer, node *ast.Link, entering bool) ast.WalkStatus {
