@@ -599,6 +599,21 @@ func TestCommonMarkTableEscapedPipe(t *testing.T) {
 	}
 }
 
+// The backticks of the first cell close nothing, so the pipe after them
+// separates two cells.
+func TestTableUnmatchedBacktickRun(t *testing.T) {
+	input := "| a | b |\n|---|---|\n| `` | `|` |\n"
+	want := "<td>``</td>\n<td><code>|</code></td>\n"
+	for name, p := range map[string]*parser.Parser{
+		"legacy":     parser.NewWithExtensions(parser.Tables),
+		"commonmark": parser.NewCommonMarkWithExtensions(parser.Tables),
+	} {
+		if got := string(ToHTML([]byte(input), p, html.NewRenderer(html.RendererOptions{}))); !strings.Contains(got, want) {
+			t.Errorf("%s\nwant: %q\ngot:  %q", name, want, got)
+		}
+	}
+}
+
 func TestLegacyTablePreservesEscapedPipeInCodeSpan(t *testing.T) {
 	input := "| f \\| b |\n| --- |\n| `a \\| b` |\n"
 	legacy := parser.NewWithExtensions(parser.Tables)

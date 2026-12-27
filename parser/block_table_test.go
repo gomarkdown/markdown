@@ -7,21 +7,20 @@ import (
 	"testing"
 
 	"github.com/gomarkdown/markdown/ast"
+	"github.com/gomarkdown/markdown/internal/textutil"
 )
 
-// skipCodeSpanNaive is the retry the inline parser performs byte by byte:
-// try the whole backtick run, then the run minus its first backtick, and so
-// on. skipCodeSpan must find the same cell separators with its index.
+// skipCodeSpanNaive tries the whole backtick run and skips it when it has no
+// closing delimiter. skipCodeSpan must find the same cell separators with its
+// index.
 func skipCodeSpanNaive(data []byte, i int) int {
 	if data[i] != '`' || isEscape(data, i) {
 		return i
 	}
-	for j := i; j < len(data) && data[j] == '`'; j++ {
-		if end := codeSpanEnd(data[j:]); end > 0 {
-			return j + end - 1
-		}
+	if end := codeSpanEnd(data[i:]); end > 0 {
+		return i + end - 1
 	}
-	return i
+	return textutil.SkipChar(data, i, '`') - 1
 }
 
 // pipesAfterSkipping runs the tableRow scan loop with the given skipper and
@@ -37,7 +36,7 @@ func pipesAfterSkipping(skip func([]byte, int) int, data []byte) []int {
 	return pipes
 }
 
-func TestSkipCodeSpanMatchesInlineRetry(t *testing.T) {
+func TestSkipCodeSpanMatchesReference(t *testing.T) {
 	alphabet := []byte("```` a|\\")
 	rng := rand.New(rand.NewSource(1))
 	for n := 0; n < 200000; n++ {

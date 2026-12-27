@@ -9,8 +9,7 @@ import (
 
 // skipCodeSpan returns the closing backtick index of the code span that starts
 // at data[i], allowing table scanners to ignore pipes inside code. It returns i
-// when no span starts there. The scanners then continue with the next byte, and
-// so try the shorter suffixes of the run like the inline parser.
+// when no span starts there.
 func (c *codeSpanIndex) skipCodeSpan(data []byte, i int) int {
 	if data[i] != '`' || isEscape(data, i) {
 		return i

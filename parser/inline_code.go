@@ -36,12 +36,12 @@ func backtickRunEnd(data []byte, i, n int) int {
 }
 
 // codeSpanIndex finds the closing delimiters of code spans in a buffer. When a
-// run has no closing delimiter, Inline advances one byte and calls codeSpan on
-// the same run minus its first backtick, and so on down to a single backtick.
-// The index remembers the run, and after the first search that fails also
-// where the last run of each length is, so that no other search fails after a
-// scan of the rest of the input. A search that succeeds is not repeated,
-// because the parser continues after the code span.
+// run has no closing delimiter, all of it is text. Inline then advances one
+// byte and calls codeSpan on the rest of the run, so the index remembers the
+// run. After the first search that fails it also remembers where the last run
+// of each length is, so that no other search fails after a scan of the rest of
+// the input. A search that succeeds is not repeated, because the parser
+// continues after the code span.
 type codeSpanIndex struct {
 	buf      bufferID // the slice the entries index into
 	runStart int      // the run under the cursor is data[runStart:runEnd]
@@ -51,7 +51,8 @@ type codeSpanIndex struct {
 }
 
 // closer returns the length of the backtick run at data[offset] and the index
-// just past the code span that it opens, or 0 when there is none.
+// just past the code span that it opens, or 0 when there is none. That is also
+// the case inside of the run it remembers, whose first backtick was tried.
 func (c *codeSpanIndex) closer(data []byte, offset int) (nb, end int) {
 	if !c.buf.covers(data, offset, c.runStart, c.runEnd) {
 		if c.buf != idOf(data) || offset < c.from {
@@ -60,6 +61,9 @@ func (c *codeSpanIndex) closer(data []byte, offset int) (nb, end int) {
 		c.runStart, c.runEnd = offset, textutil.SkipChar(data, offset, '`')
 	}
 	nb = c.runEnd - offset
+	if offset > c.runStart {
+		return nb, 0
+	}
 	if c.lastRun != nil && c.lastRun[nb] < c.runEnd {
 		return nb, 0
 	}
