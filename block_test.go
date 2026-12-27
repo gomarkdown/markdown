@@ -743,6 +743,48 @@ func TestListItemStartsWithBlockQuote(t *testing.T) {
 	}, TestParams{extensions: parser.CommonExtensions})
 }
 
+// A block quote can follow the text of an item without an empty line, if it is
+// indented by 4 columns. The list stays tight.
+func TestListItemTextThenBlockQuote(t *testing.T) {
+	quote := "<blockquote>\n<p>b</p>\n</blockquote>\n"
+	doTestsParam(t, []string{
+		"- a\n    > b\n- next\n",
+		"<ul>\n<li>a\n" + quote + "</li>\n<li>next</li>\n</ul>\n",
+
+		"1. a\n\t> b\n2. next\n",
+		"<ol>\n<li>a\n" + quote + "</li>\n<li>next</li>\n</ol>\n",
+
+		// after more than one line of text
+		"- a\n    a\n    > b\n",
+		"<ul>\n<li>a\na\n" + quote + "</li>\n</ul>\n",
+
+		// blocks in the quote
+		"- a\n    > ```\n    > x\n    > ```\n    > - y\n- next\n",
+		"<ul>\n<li>a\n<blockquote>\n<pre><code>x\n</code></pre>\n\n<ul>\n<li>y</li>\n</ul>\n</blockquote>\n</li>\n<li>next</li>\n</ul>\n",
+
+		// in a nested item
+		"- a\n    - n\n        > b\n    - m\n",
+		"<ul>\n<li>a\n\n<ul>\n<li>n\n" + quote + "</li>\n<li>m</li>\n</ul></li>\n</ul>\n",
+
+		// before a nested list
+		"- a\n    > b\n\n    - n\n",
+		"<ul>\n<li><p>a</p>\n\n" + quote + "\n<ul>\n<li>n</li>\n</ul></li>\n</ul>\n",
+
+		"term\n: a\n    > b\n",
+		"<dl>\n<dt>term</dt>\n<dd>a\n" + quote + "</dd>\n</dl>\n",
+
+		// not a quote: escaped, in a fence, or indented too much
+		"- a\n    \\> b\n",
+		"<ul>\n<li>a\n&gt; b</li>\n</ul>\n",
+
+		"- a\n    ```\n    > b\n    ```\n",
+		"<ul>\n<li>a\n\n<pre><code>&gt; b\n</code></pre>\n</li>\n</ul>\n",
+
+		"- a\n        > b\n",
+		"<ul>\n<li>a\n    &gt; b</li>\n</ul>\n",
+	}, TestParams{extensions: parser.CommonExtensions})
+}
+
 func TestListWithFencedCodeBlockAndHeader(t *testing.T) {
 	doTestsBlock(t, "ListWithFencedCodeBlockAndHeader.tests", parser.FencedCode)
 }
