@@ -47,6 +47,10 @@ func emphasis(p *Parser, data []byte, offset int) (int, ast.Node) {
 		if c == '~' {
 			return 0, nil
 		}
+		// find_all('dt', class_='sig')
+		if c == '_' && inWord && p.extensions&NoIntraEmphasis != 0 {
+			return 0, nil
+		}
 		ret, node := helperEmphasis(p, data[1:], c, inWord)
 		if ret == 0 {
 			return 0, nil

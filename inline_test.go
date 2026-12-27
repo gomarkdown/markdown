@@ -77,6 +77,13 @@ func TestNoIntraEmphasis(t *testing.T) {
 		"a_b_c\n",
 		"<p>a_b_c</p>\n",
 
+		// an underscore inside a word doesn't open emphasis
+		"find_all('dt', class_='sig')\n",
+		"<p>find_all('dt', class_='sig')</p>\n",
+
+		"a_b_ c, d_e_. _f_\n",
+		"<p>a_b_ c, d_e_. <em>f</em></p>\n",
+
 		// nothing closes it
 		"_a_b\n",
 		"<p>_a_b</p>\n",
