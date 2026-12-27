@@ -690,12 +690,13 @@ func isLegacyImageText(text *ast.Text, commonMark bool) bool {
 	return ok && !commonMark
 }
 
-// breakStartsLine reports whether only indentation precedes the break on its
-// line. Writing two spaces there would make a blank line and end the paragraph.
+// breakStartsLine reports whether only indentation or the checkbox of a task
+// precedes the break on its line. Writing two spaces there would make a blank
+// line and end the paragraph, or leave the checkbox without text.
 func breakStartsLine(node ast.Node) bool {
 	for prev := ast.GetPrevNode(node); prev != nil; prev = ast.GetPrevNode(prev) {
 		switch n := prev.(type) {
-		case *ast.Hardbreak, *ast.Softbreak:
+		case *ast.Hardbreak, *ast.Softbreak, *ast.Checkbox:
 			return true
 		case *ast.Text:
 			if len(bytes.Trim(n.Literal, " \t")) != 0 {
@@ -1452,6 +1453,12 @@ func (r *Renderer) RenderNode(w io.Writer, node ast.Node, entering bool) ast.Wal
 		r.delimited(w, "$", node.Literal)
 	case *ast.MathBlock:
 		return onEnter(entering, func() { r.outs(w, "$$"+string(node.Literal)+"$$\n\n") })
+	case *ast.Checkbox:
+		if node.Checked {
+			r.outs(w, "[x] ")
+		} else {
+			r.outs(w, "[ ] ")
+		}
 	case *ast.Subscript:
 		r.delimited(w, "~", node.Literal)
 	case *ast.Superscript:

@@ -381,6 +381,14 @@ type Index struct {
 // Subscript is a subscript node
 type Subscript struct{ Leaf }
 
+// Checkbox is the checkbox at the start of a task list item. It is the first
+// child of the item's first paragraph.
+type Checkbox struct {
+	Leaf
+
+	Checked bool
+}
+
 // Superscript is a superscript node.
 type Superscript struct{ Leaf }
 

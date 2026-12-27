@@ -109,3 +109,13 @@ func (r *Renderer) listItemExit(w io.Writer, listItem *ast.ListItem) {
 func (r *Renderer) ListItem(w io.Writer, listItem *ast.ListItem, entering bool) {
 	enterOrExit(r, w, listItem, entering, (*Renderer).listItemEnter, (*Renderer).listItemExit)
 }
+
+// checkbox writes the checkbox of a task list item. It is disabled, as the
+// Markdown source is what holds its state.
+func (r *Renderer) checkbox(w io.Writer, node *ast.Checkbox) {
+	r.Outs(w, "<input ")
+	if node.Checked {
+		r.Outs(w, `checked="" `)
+	}
+	r.Outs(w, `disabled="" type="checkbox"`+r.closeTag+" ")
+}
