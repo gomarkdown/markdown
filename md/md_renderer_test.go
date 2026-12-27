@@ -835,6 +835,46 @@ func TestRenderListItemStartingWithFence(t *testing.T) {
 	testRendering(t, testLegacyParser().Parse([]byte("- - ```\n    x\n    ```\n")), "-   *   ```\n        x\n        ```\n\n")
 }
 
+// The legacy parser keeps a fenced block in the text of a tight list item. A
+// blank line after it would make the list loose.
+func TestRenderFenceInTightListItem(t *testing.T) {
+	for _, source := range []string{
+		"- a:\n  ```sh\n  x\n  ```\n  after\n- b\n",
+		"1. a\n2. b:\n   ```\n   x\n   ```\n   *c* d\n3. e\n",
+		"- ```\n  x\n  ```\n  after\n- b\n",
+		"- a\n  ```\n  x\n  ```\n  ```\n  y\n  ```\n  after\n- b\n",
+		"- a\n  ```\n  x\n  ```\n- after\n",
+		"- a\n  ```\n  x\n  ```\n  - b\n- c\n",
+		"- a\n  - b\n    ```\n    x\n    ```\n    after\n- c\n",
+		// text that would start a list or heading if it wasn't escaped
+		"- a\n  ```\n  x\n  ```\n  1\\. b\n- c\n",
+		"- a\n  ```\n  x\n  ```\n  \\# b\n- c\n",
+		"- a\n  ```\n  x\n  ```\n  \\: b\n- c\n",
+		// a hard break
+		"- a\n  ```\n  x\n  ```\n  \\\n  b\n- c\n",
+		// loose
+		"- a\n\n  ```\n  x\n  ```\n\n  after\n- b\n",
+	} {
+		for name, p := range testParsers {
+			t.Run(name+" "+source, func(t *testing.T) {
+				testSameHTML(t, p, source)
+			})
+		}
+	}
+	const start = "- a \n    ```\n    x\n    ```\n    "
+	for source, want := range map[string]string{
+		"```\n  y\n  ```\n  b": "```\n    y\n    ```\n    b",
+		// only the line break right after the fence is dropped
+		"`b`\n  c":               "`b` c",
+		"<b>b</b>\n  c":          "<b>b</b> c",
+		"`b`\n  ```\n  y\n  ```": "`b` \n    ```\n    y\n    ```",
+	} {
+		source = "- a\n  ```\n  x\n  ```\n  " + source + "\n- c\n"
+		testRendering(t, testLegacyParser().Parse([]byte(source)), start+want+"\n- c\n\n")
+	}
+	testRendering(t, testLegacyParser().Parse([]byte("- a\n  ```\n  x\n  ```  \n  b\n- c\n")), start+"\\\n    b\n- c\n\n")
+}
+
 func TestRenderManyAmpersandsLinear(t *testing.T) {
 	// Many '&' without ';' followed by a split text node must stay linear and
 	// still escape an entity split across the boundary.

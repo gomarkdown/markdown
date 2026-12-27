@@ -25,6 +25,7 @@ type Renderer struct {
 	listDepth         int
 	previousWasNumber bool
 	inTableCell       bool
+	afterInlineFence  bool // the last output is a code block in the paragraph of a tight list item
 	commonMark        bool
 	commonMarkKnown   bool
 
@@ -74,12 +75,18 @@ func WithRenderInFooter(renderInFooter bool) RendererOpt {
 }
 
 func (r *Renderer) out(w io.Writer, d []byte) {
-	r.lastOutput = r.lastOutput || len(d) > 0
+	if len(d) > 0 {
+		r.lastOutput = true
+		r.afterInlineFence = false
+	}
 	w.Write(d)
 }
 
 func (r *Renderer) outs(w io.Writer, s string) {
-	r.lastOutput = r.lastOutput || len(s) > 0
+	if len(s) > 0 {
+		r.lastOutput = true
+		r.afterInlineFence = false
+	}
 	io.WriteString(w, s)
 }
 
@@ -839,9 +846,9 @@ func isWordChar(c byte) bool {
 
 // escapeText escapes the characters in the text of a node that would otherwise
 // be parsed as Markdown syntax.
-func escapeText(clean []byte, text *ast.Text, commonMark bool) []byte {
+func escapeText(clean []byte, text *ast.Text, atLineStart, commonMark bool) []byte {
 	marker := -1
-	if isAtLineStart(text) {
+	if atLineStart {
 		var next byte
 		switch sibling := nextNonEmptyNode(text).(type) {
 		case *ast.Text:
@@ -923,6 +930,11 @@ func preserveTextWhitespace(text *ast.Text) bool {
 
 func (r *Renderer) text(w io.Writer, text *ast.Text) {
 	lit := text.Literal
+	atLineStart := r.afterInlineFence || isAtLineStart(text)
+	if r.afterInlineFence {
+		// the fence has ended its line
+		lit = bytes.TrimPrefix(lit, []byte("\n"))
+	}
 	commonMark := r.isCommonMark(text)
 	imageText := isLegacyImageText(text, commonMark)
 	needsEscape := !imageText && needsEscaping(lit, r.previousWasNumber)
@@ -950,7 +962,7 @@ func (r *Renderer) text(w io.Writer, text *ast.Text) {
 	} else if imageText {
 		clean = escapeImageText(clean)
 	} else {
-		clean = escapeText(clean, text, commonMark)
+		clean = escapeText(clean, text, atLineStart, commonMark)
 	}
 	if r.inTableCell {
 		clean = bytes.ReplaceAll(clean, []byte("|"), []byte(`\|`))
@@ -975,8 +987,24 @@ func (r *Renderer) htmlBlock(w io.Writer, node *ast.HTMLBlock) {
 	r.outs(w, "\n\n")
 }
 
+// inTightItem reports whether node is a part of the text of a tight list item.
+func inTightItem(node ast.Node) bool {
+	para, ok := node.GetParent().(*ast.Paragraph)
+	if !ok {
+		return false
+	}
+	item, ok := para.Parent.(*ast.ListItem)
+	if !ok || len(item.RefLink) > 0 {
+		return false
+	}
+	list, ok := item.Parent.(*ast.List)
+	return ok && list.Tight
+}
+
 func (r *Renderer) codeBlock(w io.Writer, node *ast.CodeBlock) {
-	r.outs(w, "\n")
+	if !r.afterInlineFence {
+		r.outs(w, "\n")
+	}
 	text := node.Literal
 	info := strings.TrimSpace(string(node.Info))
 	// CommonMark keeps a leading . in the language: ~~~.go is language-.go
@@ -998,7 +1026,13 @@ func (r *Renderer) codeBlock(w io.Writer, node *ast.CodeBlock) {
 	if len(text) > 0 && text[len(text)-1] != '\n' {
 		r.outs(w, "\n")
 	}
-	r.outs(w, fence+"\n\n")
+	r.outs(w, fence+"\n")
+	// The legacy parser keeps a fenced block in the text of a tight list item. A
+	// blank line after it would make the list loose.
+	r.afterInlineFence = inTightItem(node)
+	if !r.afterInlineFence {
+		r.outs(w, "\n")
+	}
 }
 
 func (r *Renderer) code(w io.Writer, node *ast.Code) {
@@ -1439,7 +1473,7 @@ func (r *Renderer) RenderNode(w io.Writer, node ast.Node, entering bool) ast.Wal
 	case *ast.Hardbreak:
 		// CommonMark strips trailing spaces from a line that starts a paragraph,
 		// and the legacy parser from a line with nothing else on it
-		if r.isCommonMark(node) || breakStartsLine(node) {
+		if r.isCommonMark(node) || r.afterInlineFence || breakStartsLine(node) {
 			r.outs(w, "\\\n")
 		} else {
 			r.outs(w, "  \n")
