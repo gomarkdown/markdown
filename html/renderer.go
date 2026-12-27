@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"strconv"
+	"strings"
 
 	"github.com/gomarkdown/markdown/ast"
 	"github.com/gomarkdown/markdown/internal/textutil"
@@ -156,11 +157,37 @@ func smartPrevByte(text *ast.Text) byte {
 	return 0
 }
 
+// isBeforeMarkup reports whether text ends with a quote that emphasis, code, a
+// link or the like follows on the same line. A footnote mark doesn't count: it
+// comes after a quoted text, not in it.
+func isBeforeMarkup(text *ast.Text) bool {
+	n := len(text.Literal)
+	if n == 0 || strings.IndexByte("\"'`", text.Literal[n-1]) < 0 || text.Parent == nil {
+		return false
+	}
+	next := ast.GetNextNode(text)
+	for {
+		t, ok := next.(*ast.Text)
+		if !ok || len(t.Literal) > 0 {
+			break
+		}
+		next = ast.GetNextNode(t)
+	}
+	switch next := next.(type) {
+	case nil, *ast.Softbreak, *ast.Hardbreak, *ast.NonBlockingSpace:
+		return false
+	case *ast.Link:
+		return next.NoteID == 0
+	}
+	return true
+}
+
 // Text writes ast.Text node
 func (r *Renderer) Text(w io.Writer, text *ast.Text) {
 	if r.Opts.Flags&Smartypants != 0 {
 		r.textBuf.Reset()
 		EscapeHTML(&r.textBuf, text.Literal)
+		r.sr.beforeMarkup = isBeforeMarkup(text)
 		if r.DisableTags > 0 {
 			// Alt text is an attribute value, so it cannot hold the
 			// <sup> and <sub> of a smart fraction.
@@ -168,6 +195,7 @@ func (r *Renderer) Text(w io.Writer, text *ast.Text) {
 		} else {
 			r.sr.process(w, r.textBuf.Bytes(), smartPrevByte(text))
 		}
+		r.sr.beforeMarkup = false
 	} else {
 		// The parsers decode entities, so an entity left in the text, even of
 		// a link, was escaped and is shown as written.
