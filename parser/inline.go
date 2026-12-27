@@ -209,7 +209,18 @@ func math(_ *Parser, data []byte, offset int) (int, ast.Node) {
 		return 0, nil
 	}
 
+	// after a space and before a name, it starts something: "$HOME and $PATH"
+	if IsSpace(data[end-1]) && end+1 < len(data) && startsVariable(data[end+1]) {
+		return 0, nil
+	}
+
 	return end + 1, &ast.Math{Leaf: ast.Leaf{Literal: data[1:end]}}
+}
+
+// startsVariable reports whether a '$' before c can be the start of a shell or
+// template variable: $PATH, ${PATH} or $(pwd).
+func startsVariable(c byte) bool {
+	return IsLetter(c) || c == '_' || c == '{' || c == '('
 }
 
 func newTextNode(d []byte) *ast.Text {

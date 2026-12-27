@@ -2212,6 +2212,19 @@ func TestInlineMath(t *testing.T) {
 		`$2$ and $x$, $5`,
 		`<p><span class="math inline">\(2\)</span> and <span class="math inline">\(x\)</span>, $5</p>
 `,
+
+		// variables, not math
+		"add $HOME/bin to $PATH, or ${HOME} to ${PATH}",
+		`<p>add $HOME/bin to $PATH, or ${HOME} to ${PATH}</p>
+`,
+
+		`$5 for $x$`,
+		`<p>$5 for <span class="math inline">\(x\)</span></p>
+`,
+
+		`$ x $ and $y $.`,
+		`<p><span class="math inline">\( x \)</span> and <span class="math inline">\(y \)</span>.</p>
+`,
 	}, TestParams{Flags: html.SkipHTML, extensions: parser.CommonExtensions})
 }
 
