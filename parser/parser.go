@@ -261,7 +261,7 @@ func canNodeContain(n ast.Node, v ast.Node) bool {
 		*ast.CrossReference, *ast.Citation, *ast.Index, *ast.Footnotes,
 		*ast.HorizontalRule, *ast.Math, *ast.Text, *ast.HTMLBlock, *ast.CodeBlock,
 		*ast.Softbreak, *ast.Hardbreak, *ast.NonBlockingSpace, *ast.Code, *ast.HTMLSpan,
-		*ast.Callout, *ast.Subscript, *ast.Superscript, *ast.ReferenceDefinition:
+		*ast.Callout, *ast.Subscript, *ast.Superscript, *ast.Checkbox, *ast.ReferenceDefinition:
 		return false
 	}
 	if o, ok := n.(ast.CanContain); ok {
@@ -450,14 +450,27 @@ func (p *Parser) parseRefsToAST() {
 }
 
 func (p *Parser) parseInlineContainers(root ast.Node) {
+	var taskPara ast.Node // the paragraph of the last list item that can start with a checkbox
 	ast.WalkFunc(root, func(node ast.Node, entering bool) ast.WalkStatus {
-		switch node.(type) {
+		switch n := node.(type) {
+		case *ast.ListItem:
+			if entering {
+				taskPara = p.taskParagraph(n)
+			}
+			return ast.GoToNext
 		case *ast.Paragraph, *ast.Heading, *ast.TableCell, *ast.Caption:
 		default:
 			return ast.GoToNext
 		}
 		container := node.AsContainer()
-		p.Inline(node, container.Content)
+		content := container.Content
+		if node == taskPara {
+			if n := p.checkbox(content); n > 0 {
+				ast.AppendChild(node, &ast.Checkbox{Checked: content[1] != ' '})
+				content = content[n:]
+			}
+		}
+		p.Inline(node, content)
 		container.Content = nil
 		return ast.GoToNext
 	})

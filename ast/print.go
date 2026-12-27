@@ -135,6 +135,10 @@ func printRecur(w io.Writer, node Node, prefix string, depth int) {
 		content = listDetails(content, v.ListFlags, v.Start, v.Tight, v.IsFootnotesList)
 	case *ListItem:
 		content = listDetails(content, v.ListFlags&^ListStartSet, 0, v.Tight, v.IsFootnotesList)
+	case *Checkbox:
+		if v.Checked {
+			content = "checked"
+		}
 	case *CodeBlock:
 		typeName += ":" + string(v.Info)
 	}

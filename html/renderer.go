@@ -150,7 +150,7 @@ func smartPrevByte(text *ast.Text) byte {
 		prev = ast.GetPrevNode(t)
 	}
 	switch prev.(type) {
-	case nil, *ast.Softbreak, *ast.Hardbreak, *ast.NonBlockingSpace:
+	case nil, *ast.Softbreak, *ast.Hardbreak, *ast.NonBlockingSpace, *ast.Checkbox:
 		return ' '
 	}
 	return 0
@@ -429,6 +429,8 @@ func (r *Renderer) RenderNode(w io.Writer, node ast.Node, entering bool) ast.Wal
 		r.Callout(w, node)
 	case *ast.Index:
 		r.Index(w, node)
+	case *ast.Checkbox:
+		r.checkbox(w, node)
 	case *ast.Subscript:
 		r.scriptText(w, "sub", node.Literal, entering)
 	case *ast.Superscript:

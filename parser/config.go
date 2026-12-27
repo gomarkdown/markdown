@@ -38,6 +38,7 @@ const (
 	Mmark            // Support Mmark syntax, see https://mmark.miek.nl/post/syntax/
 	InlineAttributes // Parse {key="value"} after links and images. See html.SkipHTML for untrusted documents.
 	MarkdownInHTML   // Parse markdown inside HTML table cells and similar tags
+	TaskLists        // Parse checkboxes at the start of list items: - [ ] and - [x]
 
 	CommonExtensions Extensions = NoIntraEmphasis | Tables | FencedCode |
 		Autolink | Strikethrough | SpaceHeadings | HeadingIDs |
@@ -72,7 +73,7 @@ func NewCommonMark() *Parser {
 // CommonMarkExtensions are the extensions NewCommonMarkWithExtensions
 // supports. They follow GitHub Flavored Markdown where it differs from the
 // historical parser.
-const CommonMarkExtensions = Tables | Strikethrough | Autolink | AutoHeadingIDs
+const CommonMarkExtensions = Tables | Strikethrough | Autolink | AutoHeadingIDs | TaskLists
 
 // NewCommonMarkWithExtensions creates a markdown parser that follows the
 // CommonMark 0.31.2 spec plus the given extensions, of which those in
@@ -85,6 +86,7 @@ const CommonMarkExtensions = Tables | Strikethrough | Autolink | AutoHeadingIDs
 //     Trailing punctuation and unbalanced closing parentheses or brackets
 //     are not part of the URL.
 //   - AutoHeadingIDs: heading ids made from the heading text.
+//   - TaskLists: checkboxes at the start of list items, - [ ] and - [x].
 //
 // Unlike NewCommonMark, the parser also runs Opts.ParserHook, at the start
 // of each block.

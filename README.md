@@ -90,6 +90,7 @@ output := markdown.ToHTML([]byte("# Hello\n"), p, nil)
 - `parser.Strikethrough`: `~~text~~`
 - `parser.Autolink`: bare `http://`, `https://`, `ftp://` and `mailto:` URLs become links, without trailing punctuation or an unbalanced closing parenthesis
 - `parser.AutoHeadingIDs`: heading ids made from the heading text
+- `parser.TaskLists`: checkboxes at the start of list items, `- [ ]` and `- [x]`
 
 It also runs `Opts.ParserHook` at the start of each block, so custom block syntax works in CommonMark documents:
 
@@ -416,6 +417,18 @@ implements the following extensions:
   parsed. That covers table cells (`td`, `th`) and the structure tags around
   them (`table`, `thead`, `tbody`, `tfoot`, `tr`). The cell needs a blank line
   after its opening tag and before its closing tag.
+
+- **Task lists** (`TaskLists`). A list item that starts with `[ ]`, `[x]` or
+  `[X]`, a space and text on the same line gets a checkbox, as on GitHub:
+
+  ```
+  - [x] write the code
+  - [ ] write the tests
+  ```
+
+  The checkbox is an `ast.Checkbox` node at the start of the item's first
+  paragraph. HTML shows it disabled. A sanitizer has to allow `input` to keep
+  it. This extension is off by default.
 
 - **Mmark support**, see <https://mmark.miek.nl/post/syntax/> for all new syntax elements this adds.
   Table captions (`Table: ...`) require both `Tables` and `Mmark`.
