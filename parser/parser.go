@@ -71,8 +71,8 @@ type Parser struct {
 	attr *ast.Attribute
 
 	// codeSpans remembers where the backtick run under the inline cursor
-	// closes, so retrying it from each of its bytes does not rescan the
-	// rest of the input each time.
+	// closes, so the bytes of a run without a closer, and other such runs,
+	// do not each rescan the rest of the input.
 	codeSpans codeSpanIndex
 
 	// spaces remembers the space run under the inline cursor, since the

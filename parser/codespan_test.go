@@ -10,7 +10,8 @@ import (
 
 // TestCodeSpanIndexMatchesReference walks random inputs the way Inline
 // does, one byte at a time, and also in random order to defeat the index,
-// checking that it agrees with codeSpanEnd.
+// checking that it agrees with codeSpanEnd at the start of each run and finds
+// nothing inside of a run after that.
 func TestCodeSpanIndexMatchesReference(t *testing.T) {
 	alphabet := []byte("```` a\n")
 	rng := rand.New(rand.NewSource(1))
@@ -22,7 +23,10 @@ func TestCodeSpanIndexMatchesReference(t *testing.T) {
 		if wantNb := textutil.SkipChar(data, off, '`') - off; nb != wantNb {
 			t.Fatalf("%q at %d: got run length %d, want %d", data, off, nb, wantNb)
 		}
-		want := codeSpanEnd(data[off:])
+		want := 0
+		if off == 0 || data[off-1] != '`' {
+			want = codeSpanEnd(data[off:])
+		}
 		if want != 0 {
 			want += off
 		}
@@ -40,7 +44,11 @@ func TestCodeSpanIndexMatchesReference(t *testing.T) {
 			check(p, data, off)
 		}
 		for i := 0; i < len(data); i++ {
-			check(p, data, rng.Intn(len(data)))
+			off := rng.Intn(len(data))
+			for off > 0 && data[off-1] == '`' {
+				off--
+			}
+			check(p, data, off)
 		}
 	}
 }
@@ -60,7 +68,7 @@ func BenchmarkInlineBacktickRunsWithoutCloser(b *testing.B) {
 
 func BenchmarkInlineBacktickRun(b *testing.B) {
 	// A run of unmatched backticks followed by text: the inline loop
-	// retries the run from each of its bytes.
+	// asks for a code span at each of its bytes.
 	input := []byte(strings.Repeat("`", 4000) + strings.Repeat("a", 4000) + "\n")
 	b.ReportAllocs()
 	for i := 0; i < b.N; i++ {

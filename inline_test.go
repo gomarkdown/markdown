@@ -464,6 +464,19 @@ func TestCodeSpan(t *testing.T) {
 		"a `stray and ``code``\n",
 		"<p>a `stray and <code>code</code></p>\n",
 
+		// a run that nothing closes is text, and the code after it is found
+		"open it with ``` and `code` in it\n",
+		"<p>open it with ``` and <code>code</code> in it</p>\n",
+
+		"from ``1.0 || 2.0` to `3.0`\n",
+		"<p>from ``1.0 || 2.0<code>to</code>3.0`</p>\n",
+
+		"*a `` b* and `c*`\n",
+		"<p><em>a `` b</em> and <code>c*</code></p>\n",
+
+		"\\```a`` b\n",
+		"<p>`<code>a</code> b</p>\n",
+
 		// not a code block, because the first line can't open a fence
 		"``` a ````\ncode\n```\n",
 		"<p><code>a ````\ncode\n</code></p>\n",
