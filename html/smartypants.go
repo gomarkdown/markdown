@@ -3,6 +3,7 @@ package html
 import (
 	"bytes"
 	"io"
+	"strings"
 
 	"github.com/gomarkdown/markdown/internal/textutil"
 	"github.com/gomarkdown/markdown/parser"
@@ -25,6 +26,9 @@ type SPRenderer struct {
 	// as image alt text or a document title. A fraction then keeps its
 	// &frasl; but drops the <sup> and <sub> around it.
 	plainText bool
+	// beforeMarkup is set while writing text that ends with a quote right
+	// before markup, so that the quote may open.
+	beforeMarkup bool
 }
 
 func wordBoundary(c byte) bool { return c == 0 || isSpace(c) || isPunctuation(c) }
@@ -77,11 +81,16 @@ var quoteState = [4][4]int8{
 	{-1, -1, -1, -1},
 }
 
-func smartQuote(out *bytes.Buffer, previous, next, quote byte, isOpen *bool, addNBSP bool) {
+func smartQuote(out *bytes.Buffer, previous, next, quote byte, isOpen *bool, addNBSP, beforeMarkup bool) {
 	state := quoteState[quoteContext(previous)][quoteContext(next)]
-	if next == 0 && (previous == '(' || previous == '[' || previous == '{') {
+	switch {
+	case next != 0:
+	case previous == '(' || previous == '[' || previous == '{':
 		// ("*text*"): the quote ends its text node, but not the brackets.
 		state = 1
+	case beforeMarkup && strings.IndexByte("=:,|/-", previous) >= 0:
+		// a="*text*" opens a quote, "text,"*text* closes one
+		state = 0
 	}
 	switch state {
 	case -1:
@@ -138,7 +147,7 @@ func (r *SPRenderer) smartSingleQuote(out *bytes.Buffer, previousChar byte, text
 		}
 	}
 
-	return quoteToken(out, previousChar, text, 1, 's', &r.inSingleQuote, false)
+	return r.quoteToken(out, previousChar, text, 1, 's', &r.inSingleQuote, false)
 }
 
 // smartToken is a run of characters that smartypants writes as an entity.
@@ -191,7 +200,7 @@ func (r *SPRenderer) smartDash(out *bytes.Buffer, previousChar byte, text []byte
 
 func (r *SPRenderer) smartAmpVariant(out *bytes.Buffer, previousChar byte, text []byte, quote byte, addNBSP bool) int {
 	if bytes.HasPrefix(text, []byte("&quot;")) {
-		return quoteToken(out, previousChar, text, len("&quot;"), quote, &r.inDoubleQuote, addNBSP)
+		return r.quoteToken(out, previousChar, text, len("&quot;"), quote, &r.inDoubleQuote, addNBSP)
 	}
 
 	if bytes.HasPrefix(text, []byte("&#0;")) {
@@ -206,17 +215,17 @@ func (r *SPRenderer) smartAmpVariant(out *bytes.Buffer, previousChar byte, text 
 // backticks) at the start of text as a double quote, and returns 1 to skip
 // its second mark.
 func (r *SPRenderer) smartDoubledQuote(out *bytes.Buffer, previousChar byte, text []byte) int {
-	return quoteToken(out, previousChar, text, 2, 'd', &r.inDoubleQuote, false)
+	return r.quoteToken(out, previousChar, text, 2, 'd', &r.inDoubleQuote, false)
 }
 
 // quoteToken writes the quote mark that the n-byte token at the start of
 // text stands for, and returns n-1, the bytes it used after text[0].
-func quoteToken(out *bytes.Buffer, previous byte, text []byte, n int, quote byte, isOpen *bool, addNBSP bool) int {
+func (r *SPRenderer) quoteToken(out *bytes.Buffer, previous byte, text []byte, n int, quote byte, isOpen *bool, addNBSP bool) int {
 	next := byteAt(text, n)
 	if hasDash(text[n:], bytes.HasPrefix) {
 		next = '-'
 	}
-	smartQuote(out, previous, next, quote, isOpen, addNBSP)
+	smartQuote(out, previous, next, quote, isOpen, addNBSP, r.beforeMarkup)
 	return n - 1
 }
 
@@ -316,7 +325,7 @@ func NewSmartypantsRenderer(flags Flags) *SPRenderer {
 		quote = 'a'
 	}
 	r.callbacks['"'] = func(out *bytes.Buffer, previous byte, text []byte) int {
-		return quoteToken(out, previous, text, 1, quote, &r.inDoubleQuote, false)
+		return r.quoteToken(out, previous, text, 1, quote, &r.inDoubleQuote, false)
 	}
 	addNBSP := flags&SmartypantsQuotesNBSP != 0
 	r.callbacks['&'] = func(out *bytes.Buffer, previous byte, text []byte) int {

@@ -1891,6 +1891,15 @@ func TestSmartQuotesAtTextNodeEdges(t *testing.T) {
 		// These close, as they did.
 		"\"*a*\", \"**b**\". \"[c](u)\" and *d*'s\n",
 		"<p>&ldquo;<em>a</em>&rdquo;, &ldquo;<strong>b</strong>&rdquo;. &ldquo;<a href=\"u\">c</a>&rdquo; and <em>d</em>&rsquo;s</p>\n",
+		// These open, as they come after a sign that isn't the end of a text.
+		"--level=\"*debug*\"|\"*info*\", {\"a\":\"`b`\",\"[c](u)\"}, x:'**d**'—\"*e*\"\n",
+		"<p>--level=&ldquo;<em>debug</em>&rdquo;|&ldquo;<em>info</em>&rdquo;, {&ldquo;a&rdquo;:&ldquo;<code>b</code>&rdquo;,&ldquo;<a href=\"u\">c</a>&rdquo;}, x:&lsquo;<strong>d</strong>&rsquo;—&ldquo;<em>e</em>&rdquo;</p>\n",
+		// These close, although no quote is open for the last one.
+		"\"a,\"  \n*b* 'the boys' idea,'  \nhe said\n",
+		"<p>&ldquo;a,&rdquo;<br />\n<em>b</em> &lsquo;the boys&rsquo; idea,&rsquo;<br />\nhe said</p>\n",
+		// These close, also with markup right after them.
+		"\"a,\"*b* and \"c.\"[1](u) and {i}'*d* \"e:\"\n",
+		"<p>&ldquo;a,&rdquo;<em>b</em> and &ldquo;c.&rdquo;<a href=\"u\">1</a> and {i}&rsquo;<em>d</em> &ldquo;e:&rdquo;</p>\n",
 		// After a hard break or an entity that leaves a leading empty text node.
 		"Hello  \n\"@scope/pkg\": patch\n",
 		"<p>Hello<br />\n&ldquo;@scope/pkg&rdquo;: patch</p>\n",
@@ -1902,6 +1911,12 @@ func TestSmartQuotesAtTextNodeEdges(t *testing.T) {
 		"Hello\\ \"@scope/pkg\": patch\n",
 		"<p>Hello&nbsp;&ldquo;@scope/pkg&rdquo;: patch</p>\n",
 	}, TestParams{extensions: parser.NonBlockingSpace, Flags: html.Smartypants})
+
+	// A footnote mark comes after the quote.
+	doTestsInlineParam(t, []string{
+		"'the boys' idea,'[^1] x:\"*b*\"\n\n[^1]: note\n",
+		"<p>&lsquo;the boys&rsquo; idea,&rsquo;<sup class=\"footnote-ref\" id=\"fnref:1\"><a href=\"#fn:1\">1</a></sup> x:&ldquo;<em>b</em>&rdquo;</p>\n\n<div class=\"footnotes\">\n\n<hr />\n\n<ol>\n<li id=\"fn:1\">note</li>\n</ol>\n\n</div>\n",
+	}, TestParams{extensions: parser.Footnotes, Flags: html.Smartypants})
 
 	// CompletePage <title> opens quotes before punctuation too.
 	r := html.NewRenderer(html.RendererOptions{
