@@ -525,6 +525,13 @@ gatherlines:
 			*flags |= ast.ListItemEndOfList
 			break gatherlines
 
+		// a block quote right after the text of the item. In a nested list, it
+		// is parsed with the items of that list.
+		case quotePrefix(chunk) > 0 && blankLines == 0:
+			if sublist == 0 {
+				parseBlocks = true
+			}
+
 		// a line after an empty line is part of this item if it is
 		// indented to its content. In a definition list only a fence is.
 		case blankLines > 0 && indent >= contentIndent && (opensFence || *flags&ast.ListTypeDefinition == 0):
