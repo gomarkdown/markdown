@@ -84,6 +84,19 @@ func TestNoIntraEmphasis(t *testing.T) {
 		"a_b_ c, d_e_. _f_\n",
 		"<p>a_b_ c, d_e_. <em>f</em></p>\n",
 
+		// neither does a star between a word and punctuation
+		"by Bo Li*, Fanyi Pu*, and Ge Zhang\n",
+		"<p>by Bo Li*, Fanyi Pu*, and Ge Zhang</p>\n",
+
+		"n*(n+1)*(n+2)\n",
+		"<p>n*(n+1)*(n+2)</p>\n",
+
+		"a*\"b\"*\n",
+		"<p>a*&quot;b&quot;*</p>\n",
+
+		"a *(b)* (*c*), d*e*\n",
+		"<p>a <em>(b)</em> (<em>c</em>), d<em>e</em></p>\n",
+
 		// nothing closes it
 		"_a_b\n",
 		"<p>_a_b</p>\n",
