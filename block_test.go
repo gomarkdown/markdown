@@ -863,6 +863,11 @@ func TestIndentedHTMLBlock(t *testing.T) {
 		"   <!-- c -->\n", "<!-- c -->\n",
 		"    <div>\n", "<pre><code>&lt;div&gt;\n</code></pre>\n",
 	}, TestParams{extensions: parser.CommonExtensions})
+
+	doTestsParam(t, []string{
+		"para\n  <div>\nx\n</div>\n", "<p>para</p>\n\n<div>\nx\n</div>\n",
+		"para\n    <div>\nx\n</div>\n", "<p>para\n    <div>\nx\n</div></p>\n",
+	}, TestParams{extensions: parser.CommonExtensions | parser.LaxHTMLBlocks})
 }
 
 func TestCodeInList(t *testing.T) {

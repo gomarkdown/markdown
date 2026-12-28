@@ -902,6 +902,19 @@ func TestRenderListItemStartingWithBlockQuote(t *testing.T) {
 			})
 		}
 	}
+	for _, source := range []string{
+		"- > question\n  >\n  <span>\n  hi\n  </span>\n- next\n",
+		"- > question\n  >\n  <span/>\n- next\n",
+		"- > question\n  >\n  line1\\\n  line2\n  ===\n- next\n",
+	} {
+		t.Run("commonmark "+source, func(t *testing.T) {
+			testSameHTML(t, parser.NewCommonMark, source)
+		})
+	}
+	cmExt := func() *parser.Parser {
+		return parser.NewCommonMarkWithExtensions(parser.CommonMarkExtensions)
+	}
+	testSameHTML(t, cmExt, "- > question\n  >\n  | a |\n  | - |\n  | 1 |\n- next\n")
 	testSameHTML(t, testLegacyParser, "term\n: > a\n  >\n  > b\n")
 }
 
