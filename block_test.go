@@ -1016,6 +1016,15 @@ func TestEscapedHeadingID(t *testing.T) {
 		"# Use \\{#id} ##\n", "<h1>Use {#id}</h1>\n",
 		"Use \\{#id}\n===\n", "<h1>Use {#id}</h1>\n",
 		"# Use \\\\{#id}\n", "<h1 id=\"id\">Use \\</h1>\n",
+		"Use \\\\{#id}\n===\n", "<h1 id=\"id\">Use \\</h1>\n",
 	}
 	doTestsParam(t, tests, TestParams{extensions: parser.HeadingIDs})
+
+	captionTests := []string{
+		"```\ncode\n```\nFigure: Use \\{#id}\n",
+		"<figure>\n<pre><code>code\n</code></pre>\n<figcaption>Use {#id}</figcaption>\n</figure>\n",
+		"```\ncode\n```\nFigure: Use \\\\{#id}\n",
+		"<figure id=\"id\">\n<pre><code>code\n</code></pre>\n<figcaption>Use \\</figcaption>\n</figure>\n",
+	}
+	doTestsParam(t, captionTests, TestParams{extensions: parser.FencedCode | parser.Mmark})
 }

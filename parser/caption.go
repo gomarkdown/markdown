@@ -57,7 +57,7 @@ func captionID(data []byte) (string, int) {
 		}
 	}
 
-	if j > 0 && k < end && j+2 < k {
+	if j > 0 && k < end && j+2 < k && !isEscape(data, j) {
 		return string(data[j+2 : k]), j
 	}
 	return "", 0
