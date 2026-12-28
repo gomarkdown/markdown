@@ -854,6 +854,17 @@ func TestIndentedSetextHeading(t *testing.T) {
 	}, TestParams{extensions: parser.CommonExtensions})
 }
 
+// An HTML block may be indented by up to three spaces, like the other
+// blocks; four spaces make it an indented code block.
+func TestIndentedHTMLBlock(t *testing.T) {
+	doTestsParam(t, []string{
+		" <div>\nx\n</div>\n", "<div>\nx\n</div>\n",
+		"  <pre>\nx\n</pre>\n", "<pre>\nx\n</pre>\n",
+		"   <!-- c -->\n", "<!-- c -->\n",
+		"    <div>\n", "<pre><code>&lt;div&gt;\n</code></pre>\n",
+	}, TestParams{extensions: parser.CommonExtensions})
+}
+
 func TestCodeInList(t *testing.T) {
 	tests := readTestFile2(t, "code_in_list.test")
 	exts := parser.CommonExtensions
