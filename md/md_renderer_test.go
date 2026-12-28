@@ -885,6 +885,10 @@ func TestRenderManyAmpersandsLinear(t *testing.T) {
 
 func TestRenderListItemStartingWithBlockQuote(t *testing.T) {
 	for _, source := range []string{
+		"- > question\n  >\n  answer\n- next\n",
+		"- > question\n  >\n  [ref]: /guide\n  [ref]\n",
+		"1. > question\n   >\n   answer\n",
+		"- - > question\n    >\n    answer\n",
 		"- > a\n- next\n",
 		"1. > a\n   >\n   > b\n2. next\n",
 		"- > a\n  >\n  > b\n",

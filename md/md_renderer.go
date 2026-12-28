@@ -410,6 +410,8 @@ func (r *Renderer) renderBlocks(node ast.Node, tight bool) []byte {
 			_, prevIsPara := prev.(*ast.Paragraph)
 			_, isPara := child.(*ast.Paragraph)
 			_, prevIsDef := prev.(*ast.ReferenceDefinition)
+			_, isDef := child.(*ast.ReferenceDefinition)
+			_, prevIsQuote := prev.(*ast.BlockQuote)
 			// In a tight list item the paragraph after a reference
 			// definition follows on the next line, where a leading (, " or '
 			// would make it the title of the definition. A blank line would
@@ -422,6 +424,10 @@ func (r *Renderer) renderBlocks(node ast.Node, tight bool) []byte {
 			}
 			switch {
 			case !isBlockNode(prev) && !isBlockNode(child):
+			case tight && prevIsQuote && (isPara || isDef) && r.isCommonMark(node):
+				// End the quoted paragraph so the next line isn't a lazy
+				// continuation. A blank line without > would loosen the list.
+				res = append(res, "\n>\n"...)
 			case tight && !(prevIsPara && isPara):
 				res = append(res, '\n')
 			default:
