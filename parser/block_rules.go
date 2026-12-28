@@ -64,7 +64,15 @@ func (p *Parser) parseBlock(data []byte) int {
 	return p.paragraph(data)
 }
 
-func startsHTML(_ *Parser, data []byte) bool { return data[0] == '<' }
+func startsHTML(_ *Parser, data []byte) bool {
+	// up to three leading spaces, as for the other blocks; four would
+	// make the line an indented code block
+	i := 0
+	for i < len(data) && i < 3 && data[i] == ' ' {
+		i++
+	}
+	return i < len(data) && data[i] == '<'
+}
 
 func parseBlankLines(_ *Parser, data []byte) int { return IsEmpty(data) }
 

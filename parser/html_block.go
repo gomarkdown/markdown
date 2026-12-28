@@ -47,10 +47,20 @@ func inStringSet(set map[string]struct{}, value string) bool {
 }
 
 func (p *Parser) html(data []byte, doRender bool) int {
-	// identify the opening tag
-	if data[0] != '<' {
+	// up to three leading spaces, as for the other blocks; four would
+	// make the line an indented code block
+	indent := textutil.SkipCharN(data, 0, ' ', 3)
+	if indent >= len(data) || data[indent] != '<' {
 		return 0
 	}
+	if indent > 0 {
+		consumed := p.html(data[indent:], doRender)
+		if consumed == 0 {
+			return 0
+		}
+		return indent + consumed
+	}
+	// identify the opening tag
 	curtag, tagfound := p.htmlFindTag(data[1:])
 
 	// handle special cases: an HTML comment or an <hr> tag

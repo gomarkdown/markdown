@@ -35,7 +35,7 @@ func (p *Parser) blockStarts(ext Extensions, parse func(*Parser, []byte, bool) i
 }
 
 func (p *Parser) interruptsParagraph(data []byte) bool {
-	if data[0] == '<' && p.blockStarts(LaxHTMLBlocks, (*Parser).html, data) ||
+	if startsHTML(p, data) && p.blockStarts(LaxHTMLBlocks, (*Parser).html, data) ||
 		p.isPrefixHeading(data) || p.isPrefixSpecialHeading(data) ||
 		isHRule(data) || quotePrefix(data) > 0 ||
 		p.blockStarts(FencedCode, (*Parser).fencedCodeBlock, data) ||
