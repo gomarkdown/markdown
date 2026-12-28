@@ -1008,3 +1008,14 @@ func TestSec1(t *testing.T) {
 		}
 	}
 }
+
+func TestEscapedHeadingID(t *testing.T) {
+	tests := []string{
+		"# Use \\{#id}\n", "<h1>Use {#id}</h1>\n",
+		"## The \\{#each} block ##\n", "<h2>The {#each} block</h2>\n",
+		"# Use \\{#id} ##\n", "<h1>Use {#id}</h1>\n",
+		"Use \\{#id}\n===\n", "<h1>Use {#id}</h1>\n",
+		"# Use \\\\{#id}\n", "<h1 id=\"id\">Use \\</h1>\n",
+	}
+	doTestsParam(t, tests, TestParams{extensions: parser.HeadingIDs})
+}
