@@ -119,7 +119,7 @@ func (p *Parser) paragraph(data []byte) int {
 				} else if p.extensions&HeadingIDs != 0 {
 					// a heading needs some text before the {#id}
 					j, k := findBraceID(data, prev, eol)
-					if textEnd := backHSpace(data, prev, j); k == eol-1 && textEnd > prev {
+					if textEnd := backHSpace(data, prev, j); k == eol-1 && textEnd > prev && !isEscape(data, j) {
 						id, eol = string(data[j+2:k]), textEnd
 					}
 				}

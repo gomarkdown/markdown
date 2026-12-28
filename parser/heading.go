@@ -149,7 +149,8 @@ func (p *Parser) parseHeadingContent(data []byte, i, end int) (id string, attr *
 		// A {#...} followed by other text is part of the heading text;
 		// treating it as an id would drop the rest of the line from the
 		// heading and reparse it as a separate block.
-		if j < end && k < end && isHeadingIDTrailer(data[k+1:end]) {
+		// An escaped brace (\{#id}) is literal text.
+		if j < end && k < end && !isEscape(data, j) && isHeadingIDTrailer(data[k+1:end]) {
 			id = string(data[j+2 : k])
 			end = backHSpace(data, i, j)
 		}
