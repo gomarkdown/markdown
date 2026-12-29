@@ -630,6 +630,9 @@ func TestRenderCodeBlockInfoRoundTrip(t *testing.T) {
 			"~~~ go title=\"&amp;lt;tag&amp;gt;\"\nz\n~~~\n",
 			"~~~ go path=src&#92;*\nz\n~~~\n",
 			"~~~ ~go `example`\nz\n~~~\n",
+			"```\\{go}\nz\n```\n",
+			"```\\{go\nz\n```\n",
+			"```{code-cell} python\nz\n```\n",
 		} {
 			input := p().Parse([]byte(source))
 			want := ast.GetFirstChild(input).(*ast.CodeBlock)

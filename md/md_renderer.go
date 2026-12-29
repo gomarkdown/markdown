@@ -1040,9 +1040,12 @@ func (r *Renderer) codeBlock(w io.Writer, node *ast.CodeBlock) {
 	}
 	fence := strings.Repeat(string(fenceChar), fenceLen)
 	// Both parsers decode escapes and entities in the info string. A leading
-	// tilde must not become part of the opening fence either.
+	// tilde must not become part of the opening fence, and a leading '{'
+	// without text after '}' is stripped (or rejected by the legacy parser).
+	escapeLeadingBrace := len(info) > 0 && info[0] == '{' &&
+		(bytes.IndexByte(info, '}') < 0 || bytes.IndexByte(info, '}') == len(info)-1)
 	info = backslashEscape(info, func(i int, c byte) bool {
-		return c == '\\' || c == '&' && startsWithEntity(info[i:]) || i == 0 && c == fenceChar
+		return c == '\\' || c == '&' && startsWithEntity(info[i:]) || i == 0 && (c == fenceChar || escapeLeadingBrace)
 	})
 	r.outs(w, fence+string(info)+"\n")
 	r.out(w, text)
