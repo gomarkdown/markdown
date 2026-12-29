@@ -65,6 +65,8 @@ func TestFencedCodeBlockInfo(t *testing.T) {
 		{"```go\ncode\n```\n", "go"},
 		{"``` {go}\ncode\n```\n", "go"},
 		{"```{ .go }\ncode\n```\n", ".go"},
+		{"```{code-cell} python\ncode\n```\n", "{code-cell} python"},
+		{"- a\n  ```{code-cell} python\n  code\n  ```\n", "{code-cell} python"},
 	}
 	for _, c := range cases {
 		for _, flags := range []Flags{0, CommonMark} {
