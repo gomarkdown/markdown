@@ -55,7 +55,7 @@ func isFenceLine(data []byte, syntax *string, oldmarker string) (end int, marker
 		}
 	}
 
-	i = textutil.SkipChar(data, i, ' ')
+	i = skipHSpace(data, i)
 	if i >= len(data) {
 		return i, marker
 	}

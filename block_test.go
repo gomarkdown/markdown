@@ -322,6 +322,9 @@ func TestFenceWithTextAfterBraces(t *testing.T) {
 		// the braces are dropped when nothing follows them
 		"```{python} \nx = 1\n```\n",
 		"<pre><code class=\"language-python\">x = 1\n</code></pre>\n",
+
+		"```{python}\t\nx = 1\n```\n",
+		"<pre><code class=\"language-python\">x = 1\n</code></pre>\n",
 	}, TestParams{extensions: parser.CommonExtensions})
 }
 
