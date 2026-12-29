@@ -131,11 +131,12 @@ func link(p *Parser, data []byte, offset int) (int, ast.Node) {
 		}
 	}
 
-	// `[text] (url)` is a link, but in `[text] (an aside)` the parentheses are
-	// text, and so they are after the text of a reference
+	// `[text] (url)` is a link, but in `[text] (an aside)` and in
+	// `[text] ([aside](url))` the parentheses are text, and so they are after
+	// the text of a reference
 	if i > txtE+1 && textutil.ByteAt(data, i, '(') && (t == linkNormal || t == linkImg) {
 		end, l, ti, ok := parseInlineLink(p, data, i)
-		if ok && !bytes.ContainsAny(l, " \t\n\r\f\v") && !p.isReference(data, txtE, nested) {
+		if ok && !bytes.HasPrefix(l, []byte("[")) && !bytes.ContainsAny(l, " \t\n\r\f\v") && !p.isReference(data, txtE, nested) {
 			i, link, title, inlineDone = end, l, ti, true
 		}
 	}

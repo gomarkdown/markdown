@@ -1250,6 +1250,13 @@ func TestLinkTextBeforeAside(t *testing.T) {
 
 		"fix [skip ci] (by Jane Doe) ![logo]\n(our new logo)\n",
 		"<p>fix [skip ci] (by Jane Doe) ![logo]\n(our new logo)</p>\n",
+
+		"fix [skip ci] ([#12](/12)) ![logo]\n([new][ref])\n\n[ref]: /u\n",
+		"<p>fix [skip ci] (<a href=\"/12\">#12</a>) ![logo]\n(<a href=\"/u\">new</a>)</p>\n",
+
+		// without the space it is the destination
+		"[t]([a](/b)) [t] (/u?a[]=1)\n",
+		"<p><a href=\"[a](/b)\">t</a> <a href=\"/u?a[]=1\">t</a></p>\n",
 	})
 }
 
