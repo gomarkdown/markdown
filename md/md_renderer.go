@@ -1024,14 +1024,14 @@ func (r *Renderer) codeBlock(w io.Writer, node *ast.CodeBlock) {
 		r.outs(w, "\n")
 	}
 	text := node.Literal
-	info := strings.TrimSpace(string(node.Info))
+	info := bytes.TrimSpace(node.Info)
 	// CommonMark keeps a leading . in the language: ~~~.go is language-.go
 	if !r.isCommonMark(node) {
-		info = strings.TrimLeft(info, ". ")
+		info = bytes.TrimLeft(info, ". ")
 	}
 	// the info string of a backtick fence can't contain backticks
 	fenceChar := byte('`')
-	if strings.IndexByte(info, '`') >= 0 {
+	if bytes.IndexByte(info, '`') >= 0 {
 		fenceChar = '~'
 	}
 	fenceLen := textutil.FenceLength(text, fenceChar)
@@ -1039,7 +1039,12 @@ func (r *Renderer) codeBlock(w io.Writer, node *ast.CodeBlock) {
 		fenceLen = 3
 	}
 	fence := strings.Repeat(string(fenceChar), fenceLen)
-	r.outs(w, fence+info+"\n")
+	// Both parsers decode escapes and entities in the info string. A leading
+	// tilde must not become part of the opening fence either.
+	info = backslashEscape(info, func(i int, c byte) bool {
+		return c == '\\' || c == '&' && startsWithEntity(info[i:]) || i == 0 && c == fenceChar
+	})
+	r.outs(w, fence+string(info)+"\n")
 	r.out(w, text)
 	if len(text) > 0 && text[len(text)-1] != '\n' {
 		r.outs(w, "\n")

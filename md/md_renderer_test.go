@@ -624,6 +624,24 @@ func TestRenderCodeBlockInfo(t *testing.T) {
 	}
 }
 
+func TestRenderCodeBlockInfoRoundTrip(t *testing.T) {
+	for name, p := range testParsers {
+		for _, source := range []string{
+			"~~~ go title=\"&amp;lt;tag&amp;gt;\"\nz\n~~~\n",
+			"~~~ go path=src&#92;*\nz\n~~~\n",
+			"~~~ ~go `example`\nz\n~~~\n",
+		} {
+			input := p().Parse([]byte(source))
+			want := ast.GetFirstChild(input).(*ast.CodeBlock)
+			output := markdown.Render(input, NewRenderer())
+			got, ok := ast.GetFirstChild(p().Parse(output)).(*ast.CodeBlock)
+			if !ok || string(got.Info) != string(want.Info) || string(got.Literal) != string(want.Literal) {
+				t.Errorf("%s: rendered %q as %q, which doesn't keep the code block and its info string", name, source, output)
+			}
+		}
+	}
+}
+
 func TestRenderParagraph(t *testing.T) {
 	input := &ast.Paragraph{}
 	ast.AppendChild(input, &ast.Text{Leaf: ast.Leaf{Literal: []byte(string("Hello World !"))}})
