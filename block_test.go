@@ -313,6 +313,18 @@ func TestCodeSpanAtLineStartIsNotFence(t *testing.T) {
 	}, TestParams{extensions: parser.CommonExtensions})
 }
 
+// The info string can have text after a {} block, as in MyST and R Markdown.
+func TestFenceWithTextAfterBraces(t *testing.T) {
+	doTestsParam(t, []string{
+		"```{code-cell} python\n# comment\n\nx = 1\n```\n\ntext\n",
+		"<pre><code class=\"language-{code-cell}\"># comment\n\nx = 1\n</code></pre>\n\n<p>text</p>\n",
+
+		// the braces are dropped when nothing follows them
+		"```{python} \nx = 1\n```\n",
+		"<pre><code class=\"language-python\">x = 1\n</code></pre>\n",
+	}, TestParams{extensions: parser.CommonExtensions})
+}
+
 func TestFencedCodeInsideBlockquotes(t *testing.T) {
 	doTestsBlock(t, "FencedCodeInsideBlockquotes.tests", parser.FencedCode)
 }
