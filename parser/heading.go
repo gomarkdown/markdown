@@ -73,6 +73,22 @@ func findBraceID(data []byte, from, end int) (j, k int) {
 	return j, k
 }
 
+// braceIDIsAttrList reports whether a {#id ...} contains a .class chunk
+// after the id, making it an attribute list rather than an id. Reading
+// it as an id would produce an id containing a space and lose the
+// classes. That happens when the Attributes extension is off, and when
+// it is on but the list is invalid (for example unquoted key=value), so
+// trailingHeadingAttribute declined it.
+func braceIDIsAttrList(data []byte, j, k int) bool {
+	id := data[j+2 : k]
+	for i := 0; i+1 < len(id); i++ {
+		if IsSpace(id[i]) && id[i+1] == '.' {
+			return true
+		}
+	}
+	return false
+}
+
 // isHeadingIDTrailer reports whether data, the part of a heading line after
 // a {#id}, contains only whitespace and closing '#' markers.
 func isHeadingIDTrailer(data []byte) bool {
@@ -150,7 +166,7 @@ func (p *Parser) parseHeadingContent(data []byte, i, end int) (id string, attr *
 		// treating it as an id would drop the rest of the line from the
 		// heading and reparse it as a separate block.
 		// An escaped brace (\{#id}) is literal text.
-		if j < end && k < end && !isEscape(data, j) && isHeadingIDTrailer(data[k+1:end]) {
+		if j < end && k < end && !isEscape(data, j) && !braceIDIsAttrList(data, j, k) && isHeadingIDTrailer(data[k+1:end]) {
 			id = string(data[j+2 : k])
 			end = backHSpace(data, i, j)
 		}

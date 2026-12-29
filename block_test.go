@@ -1028,3 +1028,19 @@ func TestEscapedHeadingID(t *testing.T) {
 	}
 	doTestsParam(t, captionTests, TestParams{extensions: parser.FencedCode | parser.Mmark})
 }
+
+func TestHeadingIDClassListWithoutAttributes(t *testing.T) {
+	// {#id .class} is an attribute list. Without the Attributes
+	// extension it must not be read as an id containing a space,
+	// which loses the class and produces an invalid id.
+	tests := []string{
+		"# Head {#a .b}\n", "<h1>Head {#a .b}</h1>\n",
+		"Head {#a .b}\n---\n", "<h2>Head {#a .b}</h2>\n",
+		"# Head {#a}\n", "<h1 id=\"a\">Head</h1>\n",
+	}
+	doTestsParam(t, tests, TestParams{extensions: parser.HeadingIDs})
+	// With Attributes, an invalid list (unquoted value) is not an id either.
+	doTestsParam(t, []string{
+		"# Head {#a .b key=value}\n", "<h1>Head {#a .b key=value}</h1>\n",
+	}, TestParams{extensions: parser.HeadingIDs | parser.Attributes})
+}
