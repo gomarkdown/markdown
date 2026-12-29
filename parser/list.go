@@ -504,6 +504,12 @@ gatherlines:
 			*flags |= ast.ListItemEndOfList
 			break gatherlines
 
+		// a horizontal rule that is not indented to the content of the item
+		// ends the list, as it ends a paragraph
+		case *flags&ast.ListTypeTerm == 0 && indent < contentIndent && isHRule(chunk):
+			*flags |= ast.ListItemEndOfList
+			break gatherlines
+
 			// is this a nested prefix heading?
 		case p.isPrefixHeading(chunk), p.isPrefixSpecialHeading(chunk):
 			// if the heading is not indented, it is not nested in the list

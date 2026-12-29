@@ -71,9 +71,11 @@ Header with *inline*
 
 <ul>
 <li>Sublist
-Not a header
-------</li>
-</ul></li>
+Not a header</li>
+</ul>
+
+<hr />
+</li>
 </ul>
 +++
 Paragraph

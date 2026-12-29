@@ -800,6 +800,32 @@ func TestListItemTextThenBlockQuote(t *testing.T) {
 	}, TestParams{extensions: parser.CommonExtensions})
 }
 
+// A horizontal rule ends a list without an empty line before it, as it ends a
+// paragraph.
+func TestListThenHorizontalRule(t *testing.T) {
+	tests := []string{
+		"- a\n- b\n---\nc\n",
+		"<ul>\n<li>a</li>\n<li>b</li>\n</ul>\n\n<hr>\n\n<p>c</p>\n",
+
+		"1. a\n * * *\n2. b\n",
+		"<ol>\n<li>a</li>\n</ol>\n\n<hr>\n\n<ol>\n<li>b</li>\n</ol>\n",
+
+		"- a\n    - b\n***\nc\n",
+		"<ul>\n<li>a\n\n<ul>\n<li>b</li>\n</ul></li>\n</ul>\n\n<hr>\n\n<p>c</p>\n",
+
+		"> - a\n> ___\n> b\n",
+		"<blockquote>\n<ul>\n<li>a</li>\n</ul>\n\n<hr>\n\n<p>b</p>\n</blockquote>\n",
+
+		// not in a fence, and not if it is indented to the content of the item
+		"- ```\n  ---\n  ```\n",
+		"<ul>\n<li>\n<pre><code>---\n</code></pre>\n</li>\n</ul>\n",
+
+		"- a\n  ***\n",
+		"<ul>\n<li>a\n***</li>\n</ul>\n",
+	}
+	doTestsParam(t, tests, TestParams{extensions: parser.FencedCode})
+}
+
 func TestListWithFencedCodeBlockAndHeader(t *testing.T) {
 	doTestsBlock(t, "ListWithFencedCodeBlockAndHeader.tests", parser.FencedCode)
 }
