@@ -598,3 +598,23 @@ func TestNestedInlineFootnotes(t *testing.T) {
 		t.Fatalf("got %d nested footnotes, want 64", notes)
 	}
 }
+
+// Searching for the end of emphasis became quadratic on unclosed link
+// destinations after '[' and on inWord-dependent failures that were not
+// memoized (GHSA-fh57-8v98-qmmr).
+func TestEmphasisSearchLinear(t *testing.T) {
+	const n = 40000
+	for name, input := range map[string]string{
+		"star unclosed link":   strings.Repeat("*[", n/2) + strings.Repeat("](", n/2),
+		"under unclosed link":  strings.Repeat("_[", n/2) + strings.Repeat("](", n/2),
+		"nested parens link":   strings.Repeat("*[", n/3) + strings.Repeat("]((", n/3) + strings.Repeat("))", n/3),
+		"spaced parens link":   strings.Repeat("*[", n/3) + strings.Repeat("]( ", n/3) + strings.Repeat(")", n/3),
+		"triple star inword":   strings.Repeat("***(*", n/5) + strings.Repeat("b c", n/3),
+		"triple tilde inword":  strings.Repeat("~~~(~", n/5) + strings.Repeat("b c", n/3),
+		"link fallback tail":   strings.Repeat("*a**", n/4) + "[x](" + strings.Repeat("b", n) + "*c",
+	} {
+		t.Run(name, func(t *testing.T) {
+			parseWithParserShortTimeout(t, input, parser.New())
+		})
+	}
+}

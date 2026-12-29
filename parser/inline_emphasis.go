@@ -90,25 +90,35 @@ func emphasis(p *Parser, data []byte, offset int) (int, ast.Node) {
 // linkDestinationEnd returns the index after a link destination (a) at data[i],
 // or 0 if there isn't one or it isn't a single word. Parentheses in it must be
 // balanced.
-func linkDestinationEnd(data []byte, i int) int {
+func linkDestinationEnd(p *Parser, data []byte, i int) int {
 	if data[i] != '(' {
 		return 0
 	}
+	limit := min(len(data), i+65)
 	depth := 1
-	for i++; i < len(data) && !IsSpace(data[i]); i++ {
-		switch data[i] {
-		case '[':
+	for j := i + 1; j < limit; j++ {
+		b := data[j]
+		if IsSpace(b) || b == '[' {
 			return 0
+		}
+		switch b {
 		case '(':
 			depth++
 		case ')':
 			depth--
 			if depth == 0 {
-				return i + 1
+				return j + 1
 			}
 		}
 	}
-	return 0
+	if limit == len(data) {
+		return 0
+	}
+	closeAt, _, found := lookupDelimiter(&p.plainParens, data, i, '(', ')')
+	if !found || p.brackets.hasDestStop(data, i+1, closeAt) {
+		return 0
+	}
+	return closeAt + 1
 }
 
 func helperFindEmphChar(p *Parser, data []byte, c byte) int {
@@ -153,9 +163,7 @@ func findEmphChar(p *Parser, data []byte, base int, c byte) int {
 			}
 			visited = append(visited, base+i)
 		}
-		for i < len(data) && data[i] != c && data[i] != '`' && data[i] != '[' && data[i] != '<' {
-			i++
-		}
+		i = p.brackets.nextEmphSpecial(data, i, c)
 		if i >= len(data) {
 			return done(-1)
 		}
@@ -217,21 +225,18 @@ func findEmphChar(p *Parser, data []byte, base int, c byte) int {
 				i = open + 1
 				continue
 			}
-			if end := linkDestinationEnd(data, i); end > 0 {
+			if end := linkDestinationEnd(p, data, i); end > 0 {
 				i = end
 				continue
 			}
 			cc := data[i]
-			i++
-			for i < len(data) && data[i] != cc {
-				if data[i] == c {
-					return foundAt(i)
-				}
-				i++
-			}
+			i = p.brackets.nextEmphOrByte(data, i+1, c, cc)
 			if i >= len(data) {
 				i = open + 1
 				continue
+			}
+			if data[i] == c {
+				return foundAt(i)
 			}
 			i++
 		}
@@ -260,7 +265,7 @@ func helperEmphasis(p *Parser, data []byte, c byte, inWord bool) (int, ast.Node)
 		i = 2
 	}
 
-	searches := p.emphSearches(data, c, false)
+	searches := p.emphSearches(data, c, false, inWord)
 	defer searches.done()
 	for i < len(data) {
 		if searches.failedAt(i) {
@@ -291,8 +296,6 @@ func helperEmphasis(p *Parser, data []byte, c byte, inWord bool) (int, ast.Node)
 					// it is not closed: _a (_b_. Inside a word it is text, but
 					// an opener that is inside a word too doesn't get past it.
 					if inWord || atWordBoundary(data[:i]) {
-						// others can, so this is not a failure to remember
-						searches.found()
 						return 0, nil
 					}
 					i++
@@ -323,7 +326,7 @@ func helperDoubleEmphasis(p *Parser, data []byte, c byte) (int, ast.Node) {
 		i = 1
 	}
 
-	searches := p.emphSearches(data, c, true)
+	searches := p.emphSearches(data, c, true, false)
 	defer searches.done()
 	for i < len(data) {
 		if searches.failedAt(i) {
@@ -365,14 +368,15 @@ type emphSearchLog struct {
 	base    int
 	c       byte
 	double  bool
+	inWord  bool
 	visited []emphSearch
 	success bool
 }
 
 // emphSearches starts a search in data, which must be a suffix of the buffer
 // of the current Inline call for failures to be remembered.
-func (p *Parser) emphSearches(data []byte, c byte, double bool) *emphSearchLog {
-	log := &emphSearchLog{c: c, double: double}
+func (p *Parser) emphSearches(data []byte, c byte, double, inWord bool) *emphSearchLog {
+	log := &emphSearchLog{c: c, double: double, inWord: inWord}
 	if base, ok := sliceOffset(p.brackets.data, data); ok {
 		log.table, log.base = &p.brackets, base
 	}
@@ -385,7 +389,7 @@ func (l *emphSearchLog) failedAt(i int) bool {
 	if l.table == nil {
 		return false
 	}
-	s := emphSearch{pos: l.base + i, c: l.c, double: l.double}
+	s := emphSearch{pos: l.base + i, c: l.c, double: l.double, inWord: l.inWord}
 	if l.table.emphFailed(s) {
 		return true
 	}
