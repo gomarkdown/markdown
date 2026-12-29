@@ -419,6 +419,8 @@ func TestRenderLinkDestinations(t *testing.T) {
 		`[l](/a(b)c)`,
 		`[l](\<a)`,
 		`[l](<>)`,
+		`[guide](<> "Coming soon")`,
+		`![logo](<> "Company logo")`,
 		`[l](</a b>)`,
 		`![i](/a\(b "t")`,
 		"[l][r]\n\n[r]: /a\\(b\n",

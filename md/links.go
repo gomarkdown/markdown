@@ -78,7 +78,10 @@ func hasSpaceParenTitle(dest []byte) bool {
 func linkTarget(dest, title []byte, commonMark, escapePipe bool) string {
 	hasSpace := bytes.ContainsFunc(dest, func(c rune) bool { return c <= ' ' || c == 0x7f })
 	var target string
-	if (commonMark && (len(dest) == 0 || hasSpace)) || bytes.ContainsAny(dest, " \t") {
+	if len(dest) == 0 && (commonMark || len(title) > 0) {
+		// Without <>, the legacy parser reads the title as the destination.
+		target = "<>"
+	} else if (commonMark && hasSpace) || bytes.ContainsAny(dest, " \t") {
 		// Legacy inline link parsing still pairs parentheses inside <...>.
 		parens := !commonMark && !hasBalancedParens(dest)
 		target = "<" + string(backslashEscape(dest, func(_ int, c byte) bool {
