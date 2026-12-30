@@ -935,6 +935,17 @@ func TestReferenceLink(t *testing.T) {
 		// change HTML output.
 		"Hello [world][wiki-world]\n\n[wiki-world]: https://wikipedia.com/blah-blah-blah\n",
 		"<p>Hello <a href=\"https://wikipedia.com/blah-blah-blah\">world</a></p>\n",
+
+		// a title can be on the next line
+		"[ref]\n\n[ref]: /url/\n\"title\"\n",
+		"<p><a href=\"/url/\" title=\"title\">ref</a></p>\n",
+
+		// text that only starts like a title is a paragraph, not a title too
+		"[ref]\n\n[ref]: /url/\n(note) text\n",
+		"<p><a href=\"/url/\">ref</a></p>\n\n<p>(note) text</p>\n",
+
+		"[ref]\n\n[ref]: /url/\n'a' text\n",
+		"<p><a href=\"/url/\">ref</a></p>\n\n<p>'a' text</p>\n",
 	}
 	doLinkTestsInline(t, tests)
 }
