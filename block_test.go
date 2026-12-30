@@ -826,6 +826,33 @@ func TestListThenHorizontalRule(t *testing.T) {
 	doTestsParam(t, tests, TestParams{extensions: parser.FencedCode})
 }
 
+// A horizontal rule without the prefix ends a block quote without an empty line
+// before it. It is not a line of the quote or the underline of its last line.
+func TestBlockQuoteThenHorizontalRule(t *testing.T) {
+	tests := []string{
+		"> a\n---\nb\n",
+		"<blockquote>\n<p>a</p>\n</blockquote>\n\n<hr>\n\n<p>b</p>\n",
+
+		"> a\nb\n * * *\n> c\n",
+		"<blockquote>\n<p>a\nb</p>\n</blockquote>\n\n<hr>\n\n<blockquote>\n<p>c</p>\n</blockquote>\n",
+
+		"> - a\n___\nb\n",
+		"<blockquote>\n<ul>\n<li>a</li>\n</ul>\n</blockquote>\n\n<hr>\n\n<p>b</p>\n",
+
+		// with the prefix, it is a line of the quote
+		"> a\n> ---\n> b\n",
+		"<blockquote>\n<h2>a</h2>\n\n<p>b</p>\n</blockquote>\n",
+
+		"> a\n>\n> ***\n> b\n",
+		"<blockquote>\n<p>a</p>\n\n<hr>\n\n<p>b</p>\n</blockquote>\n",
+
+		// not in a fence
+		"> ```\n---\n> ```\n",
+		"<blockquote>\n<pre><code>---\n</code></pre>\n</blockquote>\n",
+	}
+	doTestsParam(t, tests, TestParams{extensions: parser.FencedCode})
+}
+
 func TestListWithFencedCodeBlockAndHeader(t *testing.T) {
 	doTestsBlock(t, "ListWithFencedCodeBlockAndHeader.tests", parser.FencedCode)
 }
