@@ -51,6 +51,10 @@ func (p *Parser) prefixedBlockContent(data []byte, prefix string) ([]byte, int) 
 			break
 		} else if fenceMarker == "" && terminatesPrefixedBlock(data, beg, end, hasPrefix) {
 			break
+		} else if fenceMarker == "" && beg > 0 && isHRule(content) {
+			// a horizontal rule ends the block, as it ends a paragraph
+			end = beg
+			break
 		}
 		raw.Write(content)
 		if p.extensions&FencedCode != 0 && pad <= 3 {
