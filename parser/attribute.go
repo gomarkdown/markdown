@@ -213,7 +213,7 @@ func keyValue(data []byte) ([]byte, []byte) {
 	}
 	key, value := data[:separator], data[separator+1:]
 
-	if len(value) < 3 || !enclosedBy(value, '"', '"') {
+	if len(value) < 2 || !enclosedBy(value, '"', '"') {
 		return key, nil
 	}
 	return key, unescapeAttrValue(value[1 : len(value)-1])
