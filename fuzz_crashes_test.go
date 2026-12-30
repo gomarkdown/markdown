@@ -618,3 +618,35 @@ func TestEmphasisSearchLinear(t *testing.T) {
 		})
 	}
 }
+
+// CommonMark autolink trimming rescanned for '&' on every trailing semicolon,
+// and emphasis opener searches walked past removed floor delimiters
+// (GHSA-6c7v-8wh5-85fx).
+func TestCommonMarkInlineLinear(t *testing.T) {
+	const n = 80000
+	for name, tc := range map[string]struct {
+		input string
+		p     func() *parser.Parser
+	}{
+		"bare url semicolons": {
+			input: "http://a" + strings.Repeat(";", n),
+			p:     func() *parser.Parser { return parser.NewCommonMarkWithExtensions(parser.CommonMarkExtensions) },
+		},
+		"bare url amp semicolons": {
+			input: "http://a&foo;" + strings.Repeat(";", n),
+			p:     func() *parser.Parser { return parser.NewCommonMarkWithExtensions(parser.CommonMarkExtensions) },
+		},
+		"unmatched delims ext": {
+			input: strings.Repeat("* ~~", n/8) + strings.Repeat("**_", n/6),
+			p:     func() *parser.Parser { return parser.NewCommonMarkWithExtensions(parser.CommonMarkExtensions) },
+		},
+		"unmatched delims plain": {
+			input: strings.Repeat("* **a", n/10) + strings.Repeat("**_", n/6),
+			p:     parser.NewCommonMark,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			parseWithParserShortTimeout(t, tc.input, tc.p())
+		})
+	}
+}

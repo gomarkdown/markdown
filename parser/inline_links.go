@@ -99,11 +99,6 @@ func leftAngle(p *Parser, data []byte, offset int) (int, ast.Node) {
 	return end, node
 }
 
-func linkEndsWithEntity(data []byte, linkEnd int) bool {
-	start := bytes.LastIndexByte(data[:linkEnd], '&')
-	return start >= 0 && findEntityEnd(data, start) == linkEnd
-}
-
 // hasPrefixCaseInsensitive is a custom implementation of
 //
 //	strings.HasPrefix(strings.ToLower(s), prefix)

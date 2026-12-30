@@ -21,6 +21,7 @@ type commonMarkToken struct {
 
 type commonMarkDelimiter struct {
 	token       *commonMarkToken
+	pos         int // 1-based offset in the inline buffer; strictly increasing along the list
 	char        byte
 	length      int
 	runLength   int // length of the whole run; unlike length, it doesn't shrink as delimiters are used
@@ -89,7 +90,9 @@ func commonMarkEmphasis(bottom *commonMarkDelimiter, last **commonMarkDelimiter)
 	}
 	// Remember failed searches separately for each delimiter and rule-of-three
 	// class, so unmatched runs do not repeatedly search the same prefix.
-	var floors [3][3][2]*commonMarkDelimiter
+	// Store the closer's position rather than a delimiter pointer, because
+	// an earlier delimiter may be removed before a later search reaches it.
+	var floors [3][3][2]int
 	for closer != nil {
 		if !closer.close {
 			closer = closer.next
@@ -107,11 +110,8 @@ func commonMarkEmphasis(bottom *commonMarkDelimiter, last **commonMarkDelimiter)
 			both = 1
 		}
 		floor := floors[kind][closer.runLength%3][both]
-		if floor == nil {
-			floor = bottom
-		}
 		opener := closer.prev
-		for opener != nil && opener != floor && opener != bottom {
+		for opener != nil && opener != bottom && opener.pos >= floor {
 			// strikethrough delimiters are always two tildes, so the rule of
 			// three doesn't apply to them
 			if opener.char == closer.char && opener.open && (closer.char == '~' ||
@@ -120,8 +120,8 @@ func commonMarkEmphasis(bottom *commonMarkDelimiter, last **commonMarkDelimiter)
 			}
 			opener = opener.prev
 		}
-		if opener == nil || opener == floor || opener == bottom {
-			floors[kind][closer.runLength%3][both] = closer.prev
+		if opener == nil || opener == bottom || opener.pos < floor {
+			floors[kind][closer.runLength%3][both] = closer.pos
 			next := closer.next
 			if !closer.open {
 				commonMarkRemoveDelimiter(closer, last)
@@ -234,7 +234,7 @@ func (p *Parser) commonMarkInline(parent ast.Node, data []byte) {
 				token := appendNode(newTextNode(data[i:end]))
 				if end-i == 2 {
 					open, close := commonMarkFlanking(data, i, end)
-					d := &commonMarkDelimiter{token: token, char: c, length: 2, runLength: 2, open: open, close: close, prev: lastDelimiter}
+					d := &commonMarkDelimiter{token: token, pos: i + 1, char: c, length: 2, runLength: 2, open: open, close: close, prev: lastDelimiter}
 					if lastDelimiter != nil {
 						lastDelimiter.next = d
 					}
@@ -247,7 +247,7 @@ func (p *Parser) commonMarkInline(parent ast.Node, data []byte) {
 			end := textutil.SkipChar(data, i, c)
 			token := appendNode(newTextNode(data[i:end]))
 			open, close := commonMarkFlanking(data, i, end)
-			d := &commonMarkDelimiter{token: token, char: c, length: end - i, runLength: end - i, open: open, close: close, prev: lastDelimiter}
+			d := &commonMarkDelimiter{token: token, pos: i + 1, char: c, length: end - i, runLength: end - i, open: open, close: close, prev: lastDelimiter}
 			if lastDelimiter != nil {
 				lastDelimiter.next = d
 			}
@@ -463,6 +463,8 @@ func (p *Parser) commonMarkBareURL(data []byte, inBrackets bool) int {
 		}
 		end++
 	}
+	ampSearched := false
+	amp, entityEnd := -1, 0
 	for end > 0 {
 		c := data[end-1]
 		if inBrackets && isEscape(data, end-1) {
@@ -473,9 +475,18 @@ func (p *Parser) commonMarkBareURL(data []byte, inBrackets bool) int {
 			continue
 		}
 		if c == ';' {
+			if !ampSearched || end <= amp {
+				ampSearched = true
+				amp = bytes.LastIndexByte(data[:end], '&')
+				if amp >= 0 {
+					entityEnd = findEntityEnd(data, amp)
+				} else {
+					entityEnd = 0
+				}
+			}
 			// In link text an escaped '&' doesn't start an entity, and cutting
 			// the URL before it would part it from its backslash.
-			if amp := bytes.LastIndexByte(data[:end], '&'); linkEndsWithEntity(data, end) && !(inBrackets && isEscape(data, amp)) {
+			if amp >= 0 && entityEnd == end && !(inBrackets && isEscape(data, amp)) {
 				end = amp
 			} else {
 				end--
