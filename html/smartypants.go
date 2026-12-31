@@ -31,6 +31,9 @@ type SPRenderer struct {
 	// beforeMarkup is set while writing text that ends with a quote right
 	// before markup, so that the quote may open.
 	beforeMarkup bool
+	// noTagEnd is set once the rest of the text has no '>', so that it is not
+	// searched again for each '<'.
+	noTagEnd bool
 }
 
 func wordBoundary(c byte) bool { return c == 0 || isSpace(c) || isPunctuation(c) }
@@ -328,9 +331,15 @@ func (r *SPRenderer) smartNumber(out *bytes.Buffer, previousChar byte, text []by
 }
 
 func (r *SPRenderer) smartLeftAngle(out *bytes.Buffer, previousChar byte, text []byte) int {
-	i := bytes.IndexByte(text, '>')
+	i := -1
+	if !r.noTagEnd {
+		i = bytes.IndexByte(text, '>')
+	}
 	if i < 0 {
-		return len(text)
+		// no tag, so the '<' is text
+		r.noTagEnd = true
+		out.WriteByte('<')
+		return 0
 	}
 	out.Write(text[:i+1])
 	return i
@@ -392,6 +401,7 @@ func (r *SPRenderer) processPlain(w io.Writer, text []byte, previous byte) {
 // process is Process for text that comes after the character previous, or 0
 // if that is not known.
 func (r *SPRenderer) process(w io.Writer, text []byte, previous byte) {
+	r.noTagEnd = false
 	mark := 0
 	for i := 0; i < len(text); i++ {
 		if action := r.callbacks[text[i]]; action != nil {

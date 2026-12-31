@@ -1,6 +1,7 @@
 package markdown
 
 import (
+	"bytes"
 	"regexp"
 	"testing"
 
@@ -2449,4 +2450,20 @@ func TestTrailingBackslash(t *testing.T) {
 		"foo\\\\\n",
 		"<p>foo\\</p>\n",
 	}, TestParams{})
+}
+
+// A '<' that starts no tag is text.
+func TestSmartypantsProcessUnclosedAngle(t *testing.T) {
+	smarty := html.NewSmartypantsRenderer(html.Smartypants)
+	for source, want := range map[string]string{
+		`a < b and "c"`:      "a < b and &ldquo;c&rdquo;",
+		`<b>"a"</b> < "b"`:   "<b>&ldquo;a&rdquo;</b> < &ldquo;b&rdquo;",
+		`<a title="x">"y" <`: `<a title="x">&ldquo;y&rdquo; <`,
+	} {
+		var out bytes.Buffer
+		smarty.Process(&out, []byte(source))
+		if got := out.String(); got != want {
+			t.Errorf("%q: got %q, want %q", source, got, want)
+		}
+	}
 }
