@@ -1151,3 +1151,39 @@ func TestHeadingIDClassListWithoutAttributes(t *testing.T) {
 		"# Head {#a .b key=value}\n", "<h1>Head {#a .b key=value}</h1>\n",
 	}, TestParams{extensions: parser.HeadingIDs | parser.Attributes})
 }
+
+// The blocks of an item in a nested list stay in that item.
+func TestNestedListItemBlocks(t *testing.T) {
+	check := func(src, want string) {
+		t.Helper()
+		got := string(ToHTML([]byte(src), parser.NewWithExtensions(parser.CommonExtensions), nil))
+		if got != want {
+			t.Errorf("src: %q\ngot:  %q\nwant: %q", src, got, want)
+		}
+	}
+	list := func(block string) string {
+		return "<ul>\n<li><p>a</p>\n\n<ul>\n<li><p>b</p>\n\n" + block + "</li>\n\n<li><p>d</p></li>\n</ul></li>\n</ul>\n"
+	}
+	for _, tt := range []struct{ block, want string }{
+		{"c", "<p>c</p>"},
+		{"c\ne", "<p>c\ne</p>"},
+		{"c\n---", "<h2>c</h2>"},
+		{"# c", "<h1>c</h1>"},
+		{"> c\n> e", "<blockquote>\n<p>c\ne</p>\n</blockquote>\n"},
+		{"```\nc\n\n  e\n```", "<pre><code>c\n\n  e\n</code></pre>"},
+		{"| c |\n|---|", "<table>\n<thead>\n<tr>\n<th>c</th>\n</tr>\n</thead>\n\n<tbody>\n</tbody>\n</table>\n"},
+	} {
+		for _, indent := range []string{"  ", "    "} {
+			content := strings.ReplaceAll(tt.block, "\n", "\n"+indent+"  ")
+			src := "- a\n\n" + indent + "- b\n\n" + indent + "  " + content + "\n\n" + indent + "- d\n"
+			check(src, list(tt.want))
+		}
+	}
+
+	// text that is only indented to the content of the outer item
+	check("- a\n\n  - b\n\n  c\n", "<ul>\n<li><p>a</p>\n\n<ul>\n<li>b</li>\n</ul>\n\n<p>c</p></li>\n</ul>\n")
+	check("- a\n\n    - b\n\n    c\n", "<ul>\n<li><p>a</p>\n\n<ul>\n<li>b</li>\n</ul>\n\n<p>c</p></li>\n</ul>\n")
+	// three levels
+	check("1. a\n   - b\n     - c\n\n       d\n\n     e\n\n   f\n",
+		"<ol>\n<li><p>a</p>\n\n<ul>\n<li><p>b</p>\n\n<ul>\n<li><p>c</p>\n\n<p>d</p></li>\n</ul>\n\n<p>e</p></li>\n</ul>\n\n<p>f</p></li>\n</ol>\n")
+}
