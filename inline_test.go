@@ -3,10 +3,12 @@ package markdown
 import (
 	"bytes"
 	"regexp"
+	"slices"
 	"testing"
 
 	"strings"
 
+	"github.com/gomarkdown/markdown/ast"
 	"github.com/gomarkdown/markdown/html"
 	"github.com/gomarkdown/markdown/parser"
 )
@@ -1284,6 +1286,24 @@ func TestLinkTitleInParentheses(t *testing.T) {
 	})
 }
 
+// As in text, a backslash in a destination escapes only ASCII punctuation. It
+// also escapes a space, which would end the destination.
+func TestLinkDestinationBackslash(t *testing.T) {
+	doLinkTestsInline(t, []string{
+		"[t](docs\\guide.md) ![i](docs\\guide.png)\n",
+		"<p><a href=\"docs\\guide.md\">t</a> <img src=\"docs\\guide.png\" alt=\"i\" /></p>\n",
+
+		"[t]\n\n[t]: docs\\guide.md\n",
+		"<p><a href=\"docs\\guide.md\">t</a></p>\n",
+
+		"<https://example.com/a\\b> https://example.com/a\\b\n",
+		"<p><a href=\"https://example.com/a\\b\">https://example.com/a\\b</a> <a href=\"https://example.com/a\\b\">https://example.com/a\\b</a></p>\n",
+
+		"[t](/a\\_b\\)c\\\\d) [t](my\\ file.md)\n",
+		"<p><a href=\"/a_b)c\\d\">t</a> <a href=\"my file.md\">t</a></p>\n",
+	})
+}
+
 // The parser decodes an entity in a link destination, and an escaped '&' starts
 // none, as in CommonMark.
 func TestLinkDestinationEntity(t *testing.T) {
@@ -2450,6 +2470,33 @@ func TestTrailingBackslash(t *testing.T) {
 		"foo\\\\\n",
 		"<p>foo\\</p>\n",
 	}, TestParams{})
+}
+
+// An inline note is named after the start of its text, or numbered if the text
+// has no ASCII letters or digits.
+func TestInlineFootnoteFragment(t *testing.T) {
+	for _, test := range []struct {
+		source string
+		want   []string
+	}{
+		{"a^[Hello, world.]", []string{"Hello-world"}},
+		{"a^[A long note, with more text]", []string{"A-long-note-with"}},
+		{"a^[abcdefghijklmno pqr]", []string{"abcdefghijklmno"}},
+		{"a^[日本] b^[中文] c[^2]\n\n[^2]: two\n", []string{"footnote-1", "footnote-2", "2"}},
+		{"a^[日本] b[^footnote-1]\n\n[^footnote-1]: x\n", []string{"footnote-1", "footnote-1-2"}},
+	} {
+		doc := Parse([]byte(test.source), parser.NewWithExtensions(parser.CommonExtensions|parser.Footnotes))
+		var got []string
+		ast.WalkFunc(doc, func(node ast.Node, entering bool) ast.WalkStatus {
+			if link, ok := node.(*ast.Link); ok && entering && link.NoteID != 0 {
+				got = append(got, string(link.Destination))
+			}
+			return ast.GoToNext
+		})
+		if !slices.Equal(got, test.want) {
+			t.Errorf("%q: got %q, want %q", test.source, got, test.want)
+		}
+	}
 }
 
 // A '<' that starts no tag is text.
