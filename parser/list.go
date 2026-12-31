@@ -369,6 +369,12 @@ func (p *Parser) listItem(data []byte, flags *ast.ListType) int {
 	}
 	// the column where the content of the item starts
 	contentIndent := min(lineCol, 4)
+	// the columns that a heading or a block quote needs after an empty line to
+	// be part of the item. In a definition list they still need 4 spaces.
+	blockIndent := contentIndent
+	if isDefinitionList {
+		blockIndent = 4
+	}
 
 	// put the first line into the working buffer
 	raw.Write(data[line:i])
@@ -512,9 +518,9 @@ gatherlines:
 
 			// is this a nested prefix heading?
 		case p.isPrefixHeading(chunk), p.isPrefixSpecialHeading(chunk):
-			// if the heading is not indented, it is not nested in the list
-			// and thus ends the list
-			if blankLines > 0 && indent < 4 {
+			// if the heading is not indented to the content of the item, it
+			// is not nested in the list and thus ends the list
+			if blankLines > 0 && indent < blockIndent {
 				*flags |= ast.ListItemEndOfList
 				break gatherlines
 			}
@@ -526,6 +532,13 @@ gatherlines:
 			var pad int
 			pad, chunk = stripColumns(data[line:i], quoteIndent)
 			raw.WriteString(strings.Repeat(" ", pad))
+
+		// a block quote after an empty line is part of this item if it is
+		// indented to its content. So are the next lines of the quote.
+		case quotePrefix(chunk) > 0 && blankLines > 0 && indent >= blockIndent:
+			*flags |= ast.ListItemContainsBlock
+			quoteActive = true
+			quoteIndent, quoteNest, quoteMinIndent = indent, 0, blockIndent
 
 		case quotePrefix(chunk) > 0 && indent < 4:
 			*flags |= ast.ListItemEndOfList
