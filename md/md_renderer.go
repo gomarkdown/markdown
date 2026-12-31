@@ -917,10 +917,9 @@ func escapeText(clean []byte, text *ast.Text, atLineStart, commonMark bool) []by
 			needsEscape = i == last || clean[i+1] != ' '
 		case '~':
 			needsEscape = true
-		case '$':
-			// the text of an autolink is its URL (without mailto:), and the
-			// parser does not split it at $, so a pair in it would be math
-			// when read again
+		case '$', '^':
+			// Autolink text is read literally. In a link label, pairs of
+			// $ or ^ would become math or superscript on the next parse.
 			if link, inLink := text.Parent.(*ast.Link); inLink {
 				dest := link.Destination
 				if rest, ok := bytes.CutPrefix(dest, []byte("mailto:")); ok {

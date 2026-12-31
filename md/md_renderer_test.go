@@ -1098,6 +1098,19 @@ func TestRenderInlineAndLeafNodes(t *testing.T) {
 	testRendering(t, &ast.Softbreak{}, "\n")
 }
 
+func TestRenderAutolinkWithSuperscript(t *testing.T) {
+	newParser := func() *parser.Parser {
+		return parser.NewWithExtensions(parser.CommonExtensions | parser.SuperSubscript)
+	}
+	for _, source := range []string{
+		"https://example.org/search?q=x^2+y^2\n",
+		"<https://example.org/search?q=x^2+y^2>\n",
+		"[x^2^](https://example.org/)\n",
+	} {
+		testSameHTMLLinkModes(t, newParser, source)
+	}
+}
+
 func TestRenderTable(t *testing.T) {
 	for _, source := range []string{
 		"a|b\n-|-\n1|2\n",
