@@ -114,7 +114,7 @@ func onEnter(entering bool, write func()) ast.WalkStatus {
 }
 
 // emphasisChar returns the delimiter character of an emphasis or strong node.
-// It's * except in two cases:
+// It's * except in three cases:
 //
 //   - Emphasis or strong that is all the content of other emphasis: **foo**
 //     would be strong instead of emphasis in emphasis, ***foo*** parses as
@@ -123,6 +123,8 @@ func onEnter(entering bool, write func()) ast.WalkStatus {
 //     keeps *, since _ can't open or close there.
 //   - Emphasis or strong siblings with no text between them: *a**b* would glue
 //     into a single <em>a**b</em>, so the delimiters alternate: *a*_b_.
+//   - Emphasis next to other content of emphasis written with *, outside
+//     CommonMark: *a _b_ c* (closesOuterEmph).
 //
 // Otherwise * is preferred because, unlike _, it also works inside a word.
 // The result is cached so a run of adjacent siblings is resolved only once.
@@ -170,6 +172,9 @@ func (r *Renderer) setNestedEmphasisChars(node ast.Node) {
 	parent := node.GetParent()
 	if !isEmphasis(parent) || soleChild(parent) != node {
 		r.emphasisChars[node] = "*"
+		if r.closesOuterEmph(node) {
+			r.emphasisChars[node] = "_"
+		}
 		return
 	}
 	char := r.emphasisChar(parent)
@@ -196,6 +201,21 @@ func (r *Renderer) setNestedEmphasisChars(node ast.Node) {
 		r.emphasisChars[node] = char
 		parent, node = node, soleChild(node)
 	}
+}
+
+// closesOuterEmph reports whether writing node with * would end the emphasis
+// around it early: except in CommonMark, the first single * that can close
+// emphasis does, so *a *b* c* is not emphasis in emphasis. Inside a word _ is
+// not a delimiter, so there node keeps *.
+func (r *Renderer) closesOuterEmph(node ast.Node) bool {
+	if isStrong(node) || r.isCommonMark(node) || wordAround(node, true) || wordAround(node, false) {
+		return false
+	}
+	outer := node.GetParent()
+	for isStrong(outer) {
+		outer = outer.GetParent()
+	}
+	return isEmphasis(outer) && r.emphasisChar(outer) == "*"
 }
 
 // isDeepStrongStack reports whether node is in a stack of four or more strong
