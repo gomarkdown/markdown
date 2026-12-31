@@ -1168,6 +1168,19 @@ func TestRenderEmphasisInsideEmphasis(t *testing.T) {
 	}
 }
 
+func TestRenderEmphasisNextToPunctuationInsideEmphasis(t *testing.T) {
+	// A * between punctuation can both open and close emphasis, so in
+	// **a!*, b* the rule of 3 keeps it from matching the ** before it.
+	for _, source := range []string{
+		"*_a!_, b*\n", "_*a!*, b_\n", "*_(a)_. b*\n", "**__a!__, b**\n",
+		"(*a, _b!_*)\n", "(**a, __b!__**)\n", "*_a_ b*\n", "*_a!_ b _c_*\n",
+	} {
+		t.Run(source, func(t *testing.T) {
+			testSameHTML(t, parser.NewCommonMark, source)
+		})
+	}
+}
+
 func TestRenderLongEmphasisRun(t *testing.T) {
 	// A long run of adjacent emphasis must stay apart and render in linear
 	// time: each run is resolved once, not once per node.
