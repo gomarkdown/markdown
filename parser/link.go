@@ -210,15 +210,9 @@ func link(p *Parser, data []byte, offset int) (int, ast.Node) {
 			// create a new reference
 			noteID = len(p.notes) + 1
 
-			var fragment []byte
-			if len(id) > 0 {
-				length := len(id)
-				if length > 16 {
-					length = 16
-				}
-				fragment = make([]byte, length)
-				copy(fragment, textutil.Slugify(id))
-			} else {
+			fragment := textutil.Slugify(id)
+			fragment = bytes.TrimRight(fragment[:min(len(fragment), 16)], "-")
+			if len(fragment) == 0 {
 				// "footnote-" plus a decimal id fits; AppendInt grows if it does not.
 				fragment = make([]byte, len("footnote-"), len("footnote-")+8)
 				copy(fragment, "footnote-")

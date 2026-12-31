@@ -2,10 +2,12 @@ package markdown
 
 import (
 	"regexp"
+	"slices"
 	"testing"
 
 	"strings"
 
+	"github.com/gomarkdown/markdown/ast"
 	"github.com/gomarkdown/markdown/html"
 	"github.com/gomarkdown/markdown/parser"
 )
@@ -2449,4 +2451,31 @@ func TestTrailingBackslash(t *testing.T) {
 		"foo\\\\\n",
 		"<p>foo\\</p>\n",
 	}, TestParams{})
+}
+
+// An inline note is named after the start of its text, or numbered if the text
+// has no ASCII letters or digits.
+func TestInlineFootnoteFragment(t *testing.T) {
+	for _, test := range []struct {
+		source string
+		want   []string
+	}{
+		{"a^[Hello, world.]", []string{"Hello-world"}},
+		{"a^[A long note, with more text]", []string{"A-long-note-with"}},
+		{"a^[abcdefghijklmno pqr]", []string{"abcdefghijklmno"}},
+		{"a^[日本] b^[中文] c[^2]\n\n[^2]: two\n", []string{"footnote-1", "footnote-2", "2"}},
+		{"a^[日本] b[^footnote-1]\n\n[^footnote-1]: x\n", []string{"footnote-1", "footnote-1-2"}},
+	} {
+		doc := Parse([]byte(test.source), parser.NewWithExtensions(parser.CommonExtensions|parser.Footnotes))
+		var got []string
+		ast.WalkFunc(doc, func(node ast.Node, entering bool) ast.WalkStatus {
+			if link, ok := node.(*ast.Link); ok && entering && link.NoteID != 0 {
+				got = append(got, string(link.Destination))
+			}
+			return ast.GoToNext
+		})
+		if !slices.Equal(got, test.want) {
+			t.Errorf("%q: got %q, want %q", test.source, got, test.want)
+		}
+	}
 }
