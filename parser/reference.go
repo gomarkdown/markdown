@@ -211,6 +211,9 @@ func scanLinkRef(data []byte, i int) (linkOffset, linkEnd, titleOffset, titleEnd
 		if i > titleOffset && (data[i] == '\'' || data[i] == '"' || data[i] == ')') {
 			lineEnd = titleEnd
 			titleEnd = i
+		} else {
+			// not closed at the end of the line, so it's not a title
+			titleOffset, titleEnd = 0, 0
 		}
 	}
 
