@@ -555,6 +555,45 @@ func TestListItemTextAfterBlankLine(t *testing.T) {
 	}, TestParams{extensions: parser.CommonExtensions})
 }
 
+// So do a block quote and a heading.
+func TestListItemBlockAfterBlankLine(t *testing.T) {
+	doTestsParam(t, []string{
+		"- a\n\n  > b\n  > c\n- d\n",
+		"<ul>\n<li><p>a</p>\n\n<blockquote>\n<p>b\nc</p>\n</blockquote>\n</li>\n\n<li><p>d</p></li>\n</ul>\n",
+
+		"1. a\n\n   > b\n\n   c\n\n2. d\n",
+		"<ol>\n<li><p>a</p>\n\n<blockquote>\n<p>b</p>\n</blockquote>\n\n<p>c</p></li>\n\n<li><p>d</p></li>\n</ol>\n",
+
+		"- a\n\n  ## b\n\n  c\n- d\n",
+		"<ul>\n<li><p>a</p>\n\n<h2>b</h2>\n\n<p>c</p></li>\n\n<li><p>d</p></li>\n</ul>\n",
+
+		// blocks in the quote
+		"- a\n\n  > ```\n  > x\n  > ```\n  > - y\n- b\n",
+		"<ul>\n<li><p>a</p>\n\n<blockquote>\n<pre><code>x\n</code></pre>\n\n<ul>\n<li>y</li>\n</ul>\n</blockquote>\n</li>\n\n<li><p>b</p></li>\n</ul>\n",
+
+		// they belong to the outer item
+		"- a\n  - b\n\n  > c\n- d\n",
+		"<ul>\n<li><p>a</p>\n\n<ul>\n<li>b</li>\n</ul>\n\n<blockquote>\n<p>c</p>\n</blockquote>\n</li>\n\n<li><p>d</p></li>\n</ul>\n",
+
+		"- a\n  - b\n\n  # c\n",
+		"<ul>\n<li><p>a</p>\n\n<ul>\n<li>b</li>\n</ul>\n\n<h1>c</h1></li>\n</ul>\n",
+
+		// less indentation than the content ends the list
+		"1. a\n\n  > b\n",
+		"<ol>\n<li>a</li>\n</ol>\n\n<blockquote>\n<p>b</p>\n</blockquote>\n",
+
+		"1. a\n\n  # b\n",
+		"<ol>\n<li>a</li>\n</ol>\n\n<h1>b</h1>\n",
+
+		"- a\n\n  > b\n> c\n",
+		"<ul>\n<li><p>a</p>\n\n<blockquote>\n<p>b</p>\n</blockquote>\n</li>\n</ul>\n\n<blockquote>\n<p>c</p>\n</blockquote>\n",
+
+		// a definition list still needs 4 spaces
+		"a\n: b\n\n  > c\n",
+		"<dl>\n<dt>a</dt>\n<dd>b</dd>\n</dl>\n\n<blockquote>\n<p>c</p>\n</blockquote>\n",
+	}, TestParams{extensions: parser.CommonExtensions})
+}
+
 // The first line of an item can start a heading, or a nested item with a fence,
 // as a later line can. Text that is not a heading stays text.
 // A list or a horizontal rule on the first line of a tight list item is a block.
@@ -673,7 +712,7 @@ func TestListItemFirstLineBlocks(t *testing.T) {
 
 		// deeply nested fence closes cleanly even past 7 columns of indent
 		"- - - - ```go\n        x\n        ```\n\n  > quote\n",
-		"<ul>\n<li>\n\n<ul>\n<li>\n\n<ul>\n<li>\n\n<ul>\n<li>\n<pre><code class=\"language-go\">x\n</code></pre>\n</li>\n</ul></li>\n</ul></li>\n</ul></li>\n</ul>\n\n<blockquote>\n<p>quote</p>\n</blockquote>\n",
+		"<ul>\n<li>\n<ul>\n<li>\n\n<ul>\n<li>\n\n<ul>\n<li>\n<pre><code class=\"language-go\">x\n</code></pre>\n</li>\n</ul></li>\n</ul></li>\n</ul>\n\n<blockquote>\n<p>quote</p>\n</blockquote>\n</li>\n</ul>\n",
 	}, TestParams{extensions: parser.CommonExtensions})
 }
 
