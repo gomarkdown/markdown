@@ -101,9 +101,38 @@ func (p *Parser) list(data []byte, flags ast.ListType, start int, delim byte) in
 		flags &= ^ast.ListItemBeginningOfList
 	}
 
+	if !list.Tight {
+		p.splitItemFences(list)
+	}
+
 	above := block.GetParent()
 	p.tip = above
 	return i
+}
+
+// splitItemFences moves the ``` fences of the items before the one that made
+// list loose out of their paragraphs. Those items were read while the list was
+// still tight, so inline parsing would put the code inside of the paragraph,
+// which is only right without <p> tags.
+func (p *Parser) splitItemFences(list *ast.List) {
+	for _, child := range list.Children {
+		item := child.(*ast.ListItem)
+		if item.ListFlags&ast.ListItemContainsBlock != 0 {
+			return
+		}
+		if item.ListFlags&ast.ListTypeTerm != 0 || len(item.Children) == 0 {
+			continue
+		}
+		para, ok := item.Children[0].(*ast.Paragraph)
+		if !ok || !bytes.Contains(para.Content, []byte("```")) {
+			continue
+		}
+		rest := item.Children[1:]
+		item.Children = nil
+		p.tip = item
+		p.Block(append(bytes.Clone(para.Content), '\n'))
+		item.Children = append(item.Children, rest...)
+	}
 }
 
 // Returns true if the list item is not the same type as its parent list

@@ -529,6 +529,23 @@ func TestFencedCodeInListItemIndentation(t *testing.T) {
 	}, TestParams{extensions: parser.CommonExtensions})
 }
 
+// An item without an empty line in a list that a later item makes loose.
+func TestFencedCodeInItemBeforeLooseItem(t *testing.T) {
+	doTestsParam(t, []string{
+		"- From the command line:\n  ```sh\n  run\n  ```\n- From a file:\n\n  text\n",
+		"<ul>\n<li><p>From the command line:</p>\n\n<pre><code class=\"language-sh\">run\n</code></pre></li>\n\n<li><p>From a file:</p>\n\n<p>text</p></li>\n</ul>\n",
+
+		"1. ```\n   x\n   ```\n2. b\n\n   text\n",
+		"<ol>\n<li>\n<pre><code>x\n</code></pre></li>\n\n<li><p>b</p>\n\n<p>text</p></li>\n</ol>\n",
+
+		"- a\n  ```\n  x\n  ```\n  - nested\n- b\n\n  text\n",
+		"<ul>\n<li><p>a</p>\n\n<pre><code>x\n</code></pre>\n<ul>\n<li>nested</li>\n</ul></li>\n\n<li><p>b</p>\n\n<p>text</p></li>\n</ul>\n",
+
+		"Term\n: a\n  ```\n  x\n  ```\n: b\n\n    text\n",
+		"<dl>\n<dt>Term</dt>\n<dd><p>a</p>\n\n<pre><code>x\n</code></pre></dd>\n<dd><p>b</p>\n\n<p>text</p></dd>\n</dl>\n",
+	}, TestParams{extensions: parser.CommonExtensions})
+}
+
 // Text after a blank line belongs to the item if it is indented to its content.
 func TestListItemTextAfterBlankLine(t *testing.T) {
 	doTestsParam(t, []string{
