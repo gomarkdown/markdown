@@ -1987,6 +1987,20 @@ func TestSmartQuotesNextToDash(t *testing.T) {
 	}, TestParams{Flags: html.CommonFlags})
 }
 
+// The same for a no-break space, as in French, and for opening punctuation.
+func TestSmartQuotesNextToUnicode(t *testing.T) {
+	doTestsInlineParam(t, []string{
+		"Il dit\u00a0: \"Oui\u202f!\"\u00a0et\u00a0\"Non\".\n",
+		"<p>Il dit\u00a0: &ldquo;Oui\u202f!&rdquo;\u00a0et\u00a0&ldquo;Non&rdquo;.</p>\n",
+		"«\"a!\"» ¿\"b\"? ¡'c'! “'no.'”\n",
+		"<p>«&ldquo;a!&rdquo;» ¿&ldquo;b&rdquo;? ¡&lsquo;c&rsquo;! “&lsquo;no.&rsquo;”</p>\n",
+		"\"¿Qué?\" \"…y\" \"«x»\" \"é\"\n",
+		"<p>&ldquo;¿Qué?&rdquo; &ldquo;…y&rdquo; &ldquo;«x»&rdquo; &ldquo;é&rdquo;</p>\n",
+		"他说 \"你好。\"然后\n",
+		"<p>他说 &ldquo;你好。&rdquo;然后</p>\n",
+	}, TestParams{Flags: html.CommonFlags})
+}
+
 // An apostrophe before a decade abbreviation ('80s) is an apostrophe, as
 // SmartyPants has it: "apostrophe-digit-digit-s".
 func TestSmartDecadeApostrophe(t *testing.T) {
