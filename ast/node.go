@@ -224,7 +224,11 @@ type ListItem struct {
 type Paragraph struct{ Container }
 
 // Math represents markdown MathJax inline node
-type Math struct{ Leaf }
+type Math struct {
+	Leaf
+
+	Display bool // written as $$x$$ and shown on its own line
+}
 
 // MathBlock represents markdown MathJax block node
 type MathBlock struct{ Container }

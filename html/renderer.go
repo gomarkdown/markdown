@@ -442,9 +442,13 @@ func (r *Renderer) RenderNode(w io.Writer, node ast.Node, entering bool) ast.Wal
 	case *ast.TableFooter:
 		r.OutOneOfCr(w, entering, "<tfoot>", "</tfoot>")
 	case *ast.Math:
-		r.Outs(w, `<span class="math inline">\(`)
+		class, open, end := "inline", `\(`, `\)`
+		if node.Display {
+			class, open, end = "display", `\[`, `\]`
+		}
+		r.Outs(w, `<span class="math `+class+`">`+open)
 		EscapeHTML(w, node.Literal)
-		r.Outs(w, `\)</span>`)
+		r.Outs(w, end+`</span>`)
 	case *ast.MathBlock:
 		tag := TagWithAttributes("<p", r.blockAttrs(node))
 		r.OutOneOf(w, entering, tag+`<span class="math display">\[`, `\]</span></p>`)
