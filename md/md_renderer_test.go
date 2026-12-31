@@ -824,6 +824,8 @@ func TestRenderFootnotes(t *testing.T) {
 	}
 	input := footnotes().Parse([]byte("a[^1]\n\n[^1]: note\n"))
 	testRendering(t, input, "a[^1]\n\n[^1]: note\n\n")
+	input = footnotes().Parse([]byte("a^[Hello, world.]\n"))
+	testRendering(t, input, "a[^Hello-world]\n\n[^Hello-world]: Hello, world.\n\n")
 }
 
 func TestRenderLinksInFooter(t *testing.T) {
