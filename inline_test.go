@@ -2249,6 +2249,34 @@ func TestInlineMath(t *testing.T) {
 		`$ x $ and $y $.`,
 		`<p><span class="math inline">\( x \)</span> and <span class="math inline">\(y \)</span>.</p>
 `,
+
+		// display math that does not start the paragraph
+		"The energy is\n$$\nE = m * c^2 * \\gamma\n$$\nwhere *m* is the mass.",
+		`<p>The energy is
+<span class="math display">\[
+E = m * c^2 * \gamma
+\]</span>
+where <em>m</em> is the mass.</p>
+`,
+
+		`so $$x_1$$ and $$y_1 = \$$$ and $z$`,
+		`<p>so <span class="math display">\[x_1\]</span> and <span class="math display">\[y_1 = \$\]</span> and <span class="math inline">\(z\)</span></p>
+`,
+
+		`- $$a_1$b_1$$`,
+		`<ul>
+<li><span class="math display">\[a_1$b_1\]</span></li>
+</ul>
+`,
+
+		// no formula, or no end
+		`a $$$$ b $$ c`,
+		`<p>a $$$$ b $$ c</p>
+`,
+
+		`echo $$HOME and $$PATH, or $$5 and $$10`,
+		`<p>echo $$HOME and $$PATH, or $$5 and $$10</p>
+`,
 	}, TestParams{Flags: html.SkipHTML, extensions: parser.CommonExtensions})
 }
 

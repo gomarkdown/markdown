@@ -1,6 +1,7 @@
 package parser
 
 import (
+	"bytes"
 	"regexp"
 
 	"github.com/gomarkdown/markdown/ast"
@@ -191,9 +192,12 @@ func maybeInlineFootnoteOrSuper(p *Parser, data []byte, offset int) (int, ast.No
 func math(_ *Parser, data []byte, offset int) (int, ast.Node) {
 	data = data[offset:]
 
-	// too short, or block math
-	if len(data) <= 2 || data[1] == '$' {
+	// too short
+	if len(data) <= 2 {
 		return 0, nil
+	}
+	if data[1] == '$' {
+		return displayMath(data)
 	}
 
 	// find next '$' that is not escaped
@@ -215,6 +219,33 @@ func math(_ *Parser, data []byte, offset int) (int, ast.Node) {
 	}
 
 	return end + 1, &ast.Math{Leaf: ast.Leaf{Literal: data[1:end]}}
+}
+
+// displayMath parses $$x$$ inside of a paragraph. blockMath parses it at the
+// start of a block.
+func displayMath(data []byte) (int, ast.Node) {
+	if n := textutil.SkipChar(data, 0, '$'); n > 2 {
+		return n, &ast.Text{Leaf: ast.Leaf{Literal: data[:n]}}
+	}
+
+	end := skipUntilUnescapedChar(data, 2, '$')
+	for end+1 < len(data) && data[end+1] != '$' {
+		end = skipUntilUnescapedChar(data, end+1, '$')
+	}
+
+	// no matching $$
+	if end+1 >= len(data) {
+		return 0, nil
+	}
+
+	// nothing between them, or as for a single $: "$$5 and $$10",
+	// "$$HOME and $$PATH"
+	if len(bytes.TrimSpace(data[2:end])) == 0 || textutil.SkipDigits(data, end+2) > end+2 ||
+		IsSpace(data[end-1]) && end+2 < len(data) && startsVariable(data[end+2]) {
+		return 2, &ast.Text{Leaf: ast.Leaf{Literal: data[:2]}}
+	}
+
+	return end + 2, &ast.Math{Leaf: ast.Leaf{Literal: data[2:end]}, Display: true}
 }
 
 // startsVariable reports whether a '$' before c can be the start of a shell or

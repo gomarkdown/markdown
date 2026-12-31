@@ -1077,6 +1077,7 @@ func TestRenderInlineAndLeafNodes(t *testing.T) {
 	}
 	for _, source := range []string{
 		"a $x+y$ b\n",
+		"a $$x+y$$ b\n",
 		"$$\nx\n$$\n",
 		"foo\\\nbar\n",
 	} {

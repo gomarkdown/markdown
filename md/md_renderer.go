@@ -1536,7 +1536,11 @@ func (r *Renderer) RenderNode(w io.Writer, node ast.Node, entering bool) ast.Wal
 	case *ast.NonBlockingSpace:
 		r.outs(w, "&nbsp;")
 	case *ast.Math:
-		r.delimited(w, "$", node.Literal)
+		delim := "$"
+		if node.Display {
+			delim = "$$"
+		}
+		r.delimited(w, delim, node.Literal)
 	case *ast.MathBlock:
 		return onEnter(entering, func() { r.outs(w, "$$"+string(node.Literal)+"$$\n\n") })
 	case *ast.Checkbox:
