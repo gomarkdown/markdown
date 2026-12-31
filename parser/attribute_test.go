@@ -51,6 +51,12 @@ func TestBlockAttribute(t *testing.T) {
 			},
 		},
 		{
+			data: []byte(`{key=""}`),
+			attr: &ast.Attribute{
+				Attrs: map[string][]byte{"key": []byte{}},
+			},
+		},
+		{
 			data: []byte(`{:target="_blank"}`),
 			attr: &ast.Attribute{
 				Attrs: map[string][]byte{"target": []byte("_blank")},
