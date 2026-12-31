@@ -101,7 +101,7 @@ func (p *Parser) list(data []byte, flags ast.ListType, start int, delim byte) in
 		flags &= ^ast.ListItemBeginningOfList
 	}
 
-	if !list.Tight {
+	if !list.Tight && p.extensions&FencedCode != 0 {
 		p.splitItemFences(list)
 	}
 
@@ -131,7 +131,9 @@ func (p *Parser) splitItemFences(list *ast.List) {
 		item.Children = nil
 		p.tip = item
 		p.Block(append(bytes.Clone(para.Content), '\n'))
-		item.Children = append(item.Children, rest...)
+		if len(rest) > 0 {
+			item.SetChildren(append(item.Children, rest...))
+		}
 	}
 }
 

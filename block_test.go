@@ -544,6 +544,32 @@ func TestFencedCodeInItemBeforeLooseItem(t *testing.T) {
 		"Term\n: a\n  ```\n  x\n  ```\n: b\n\n    text\n",
 		"<dl>\n<dt>Term</dt>\n<dd><p>a</p>\n\n<pre><code>x\n</code></pre></dd>\n<dd><p>b</p>\n\n<p>text</p></dd>\n</dl>\n",
 	}, TestParams{extensions: parser.CommonExtensions})
+
+	// without FencedCode, literal backticks do not trigger block re-parsing
+	doTestsParam(t, []string{
+		"- ```\n  ---\n- b\n\n  text\n",
+		"<ul>\n<li><p>```\n---</p></li>\n\n<li><p>b</p>\n\n<p>text</p></li>\n</ul>\n",
+	}, TestParams{extensions: 0})
+
+	// sibling links stay consistent when a nested list follows the split fence
+	doc := parser.NewWithExtensions(parser.CommonExtensions).Parse([]byte("- a\n  ```\n  x\n  ```\n  - nested\n- b\n\n  text\n"))
+	item := ast.GetFirstChild(ast.GetFirstChild(doc))
+	children := item.GetChildren()
+	for i, child := range children {
+		var wantPrev, wantNext ast.Node
+		if i > 0 {
+			wantPrev = children[i-1]
+		}
+		if i+1 < len(children) {
+			wantNext = children[i+1]
+		}
+		if got := ast.GetPrevNode(child); got != wantPrev {
+			t.Errorf("child %d prev = %T, want %T", i, got, wantPrev)
+		}
+		if got := ast.GetNextNode(child); got != wantNext {
+			t.Errorf("child %d next = %T, want %T", i, got, wantNext)
+		}
+	}
 }
 
 // Text after a blank line belongs to the item if it is indented to its content.
