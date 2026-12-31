@@ -422,6 +422,9 @@ func TestRenderRoundTrips(t *testing.T) {
 func TestRenderLinkDestinations(t *testing.T) {
 	sources := []string{
 		`[l](/a\\b)`,
+		`[l](docs\guide.md)`,
+		`![i](docs\guide.png)`,
+		"[l][r]\n\n[r]: docs\\guide.md\n",
 		`[l](/a\(b)`,
 		`[l](/a\)b)`,
 		`[l](/a(b)c)`,

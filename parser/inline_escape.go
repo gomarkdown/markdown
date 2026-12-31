@@ -61,11 +61,14 @@ func unescapeBytes(src []byte) []byte {
 	return out.Bytes()
 }
 
-// unescapeURL is unescapeBytes that also turns an entity into the character it
-// names, for a link destination or an autolink: "?a=1&amp;b=2" is "?a=1&b=2".
-// An escaped '&' and a name the HTML5 table doesn't know stay as they are.
+// unescapeURL decodes the escapes and entities of a link destination or an
+// autolink: "?a=1&amp;b=2" is "?a=1&b=2". An escaped '&' and a name the HTML5
+// table doesn't know stay as they are. A backslash escapes ASCII punctuation and
+// whitespace, so docs\guide.md keeps its backslash and my\ file.md doesn't.
 func unescapeURL(src []byte) []byte {
-	return unescapeWithEntities(src, func(i int) bool { return src[i] == '\\' && i+1 < len(src) })
+	return unescapeWithEntities(src, func(i int) bool {
+		return isBackslashEscape(src, i) || src[i] == '\\' && i+1 < len(src) && IsSpace(src[i+1])
+	})
 }
 
 // unescapeTitle decodes the escapes and entities of a link title. As in text, a

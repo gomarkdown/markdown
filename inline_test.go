@@ -1285,6 +1285,24 @@ func TestLinkTitleInParentheses(t *testing.T) {
 	})
 }
 
+// As in text, a backslash in a destination escapes only ASCII punctuation. It
+// also escapes a space, which would end the destination.
+func TestLinkDestinationBackslash(t *testing.T) {
+	doLinkTestsInline(t, []string{
+		"[t](docs\\guide.md) ![i](docs\\guide.png)\n",
+		"<p><a href=\"docs\\guide.md\">t</a> <img src=\"docs\\guide.png\" alt=\"i\" /></p>\n",
+
+		"[t]\n\n[t]: docs\\guide.md\n",
+		"<p><a href=\"docs\\guide.md\">t</a></p>\n",
+
+		"<https://example.com/a\\b> https://example.com/a\\b\n",
+		"<p><a href=\"https://example.com/a\\b\">https://example.com/a\\b</a> <a href=\"https://example.com/a\\b\">https://example.com/a\\b</a></p>\n",
+
+		"[t](/a\\_b\\)c\\\\d) [t](my\\ file.md)\n",
+		"<p><a href=\"/a_b)c\\d\">t</a> <a href=\"my file.md\">t</a></p>\n",
+	})
+}
+
 // The parser decodes an entity in a link destination, and an escaped '&' starts
 // none, as in CommonMark.
 func TestLinkDestinationEntity(t *testing.T) {
