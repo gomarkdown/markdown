@@ -125,7 +125,7 @@ func codeSpan(p *Parser, data []byte, offset int) (int, ast.Node) {
 		syntaxStart, syntaxLen := syntaxRange(data, &i)
 		codeblock := &ast.CodeBlock{
 			IsFenced:    true,
-			Info:        data[syntaxStart : syntaxStart+syntaxLen],
+			Info:        unescapeString(data[syntaxStart : syntaxStart+syntaxLen]),
 			FenceChar:   '`',
 			FenceLength: nb,
 		}
