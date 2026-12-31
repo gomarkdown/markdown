@@ -153,6 +153,8 @@ func (r *Renderer) emphasisChar(node ast.Node) string {
 		} else {
 			delims = [2]string{"_", "*"}
 		}
+	} else if r.closesOuterEmph(run[0]) && (len(run)%2 == 0 || !wordAround(run[len(run)-1], false)) {
+		delims = [2]string{"_", "*"}
 	}
 	for i, n := range run {
 		r.emphasisChars[n] = delims[i%2]

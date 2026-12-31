@@ -1157,6 +1157,7 @@ func TestRenderEmphasisInsideEmphasis(t *testing.T) {
 		"_The *Titanic* sank_\n", "*The _Titanic_ sank*\n",
 		"_a *b*_\n", "_*a* b_\n", "_a \"*b*\" c_\n",
 		"_a *b* **c** d_\n", "_a **b *c* d** e_\n",
+		"_a *b*__c__ d_\n", "_a *b*__c__*d* e_\n",
 	} {
 		for name, p := range testParsers {
 			t.Run(name+" "+source, func(t *testing.T) {
