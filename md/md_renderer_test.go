@@ -838,6 +838,8 @@ func TestRenderLinksInFooter(t *testing.T) {
 		"[`a`](u)\n",
 		"[![i](s)](u)\n",
 		"[](u)\n",
+		"[ ](u)\n",
+		"[link](x) [ ](y)\n",
 		"x [a](u \"t\") y\n",
 		"[a](u)(y)\n",
 		"[a](u): y\n",
@@ -852,6 +854,16 @@ func TestRenderLinksInFooter(t *testing.T) {
 	}
 	input := parser.NewCommonMark().Parse([]byte("[*a*](u)\n"))
 	testRendering(t, input, "[*a*]\n\n\n[*a*]: u\n", footer)
+}
+
+func TestRenderLinksInFooterLabelLength(t *testing.T) {
+	footer := WithRenderInFooter(true)
+	label := strings.Repeat("界", 999)
+	// A label of 999 characters fits, but a suffix to avoid a collision does not.
+	input := parser.NewCommonMark().Parse([]byte("[" + label + "](x)\n"))
+	testRendering(t, input, "["+label+"]\n\n\n["+label+"]: x\n", footer)
+	testSameHTML(t, parser.NewCommonMark, "["+label+"a](x)\n", footer)
+	testSameHTML(t, parser.NewCommonMark, "["+label+"](x) ["+label+"](y)\n", footer)
 }
 
 func TestRenderShortcutReferenceBeforeLink(t *testing.T) {

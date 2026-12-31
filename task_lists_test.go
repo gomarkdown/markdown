@@ -139,3 +139,18 @@ func TestTaskListsRoundTrip(t *testing.T) {
 		}
 	}
 }
+
+func TestTaskListsWithLinksInFooter(t *testing.T) {
+	for name, newParser := range taskListParsers {
+		toHTML := func(input []byte) string { return string(ToHTML(input, newParser(parser.TaskLists), nil)) }
+		for _, input := range []string{
+			"- [x] [x](/a)\n",
+			"[X](/a)\n\n- [x] done\n",
+		} {
+			got := Render(newParser(parser.TaskLists).Parse([]byte(input)), md.NewRenderer(md.WithRenderInFooter(true)))
+			if want := toHTML([]byte(input)); toHTML(got) != want {
+				t.Errorf("%s: %q was written as %q\nwant: %q\ngot:  %q", name, input, got, want, toHTML(got))
+			}
+		}
+	}
+}

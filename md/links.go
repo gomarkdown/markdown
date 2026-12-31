@@ -5,6 +5,7 @@ import (
 	"io"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/gomarkdown/markdown/ast"
 	"github.com/gomarkdown/markdown/internal/textutil"
@@ -203,7 +204,11 @@ func normalizeLabel(label string, commonMark bool) string {
 func (r *Renderer) reserveDefinedLabels(doc ast.Node) {
 	r.footerLabels = map[string]string{}
 	commonMark := r.isCommonMark(doc)
+	var hasCheckedBox bool
 	ast.WalkFunc(doc, func(node ast.Node, entering bool) ast.WalkStatus {
+		if box, ok := node.(*ast.Checkbox); ok && box.Checked {
+			hasCheckedBox = true
+		}
 		if ref, ok := node.(*ast.ReferenceDefinition); ok && entering {
 			key := normalizeLabel(string(ref.Label), commonMark)
 			if _, exists := r.footerLabels[key]; !commonMark || !exists {
@@ -212,6 +217,11 @@ func (r *Renderer) reserveDefinedLabels(doc ast.Node) {
 		}
 		return ast.GoToNext
 	})
+	if hasCheckedBox {
+		// A definition for [x] would turn a checked task into a link.
+		// An empty destination is written as <>, so no footer target is "".
+		r.footerLabels[normalizeLabel("x", commonMark)] = ""
+	}
 }
 
 // uniqueFooterLabel returns a label based on label that refers to target, adding
@@ -219,7 +229,13 @@ func (r *Renderer) reserveDefinedLabels(doc ast.Node) {
 func (r *Renderer) uniqueFooterLabel(label, target string, commonMark bool) string {
 	unique := label
 	for i := 2; ; i++ {
-		existing, ok := r.footerLabels[normalizeLabel(unique, commonMark)]
+		key := normalizeLabel(unique, commonMark)
+		// Neither parser accepts a blank label. CommonMark limits labels
+		// to 999 characters, including any suffix added for a collision.
+		if key == "" || (commonMark && len(unique) > 999 && utf8.RuneCountInString(unique) > 999) {
+			return r.uniqueFooterLabel("link", target, commonMark)
+		}
+		existing, ok := r.footerLabels[key]
 		if ok && existing == target {
 			return unique
 		}
