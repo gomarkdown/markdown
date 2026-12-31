@@ -2288,6 +2288,14 @@ where <em>m</em> is the mass.</p>
 		`<p>a $$$$ b $$ c</p>
 `,
 
+		`a $$foo$bar$`,
+		`<p>a $$foo<span class="math inline">\(bar\)</span></p>
+`,
+
+		`a $$x $y$`,
+		`<p>a $$x <span class="math inline">\(y\)</span></p>
+`,
+
 		`echo $$HOME and $$PATH, or $$5 and $$10`,
 		`<p>echo $$HOME and $$PATH, or $$5 and $$10</p>
 `,

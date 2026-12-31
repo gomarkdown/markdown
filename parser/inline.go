@@ -233,14 +233,9 @@ func displayMath(data []byte) (int, ast.Node) {
 		end = skipUntilUnescapedChar(data, end+1, '$')
 	}
 
-	// no matching $$
-	if end+1 >= len(data) {
-		return 0, nil
-	}
-
-	// nothing between them, or as for a single $: "$$5 and $$10",
-	// "$$HOME and $$PATH"
-	if len(bytes.TrimSpace(data[2:end])) == 0 || textutil.SkipDigits(data, end+2) > end+2 ||
+	// no matching $$, nothing between them, or as for a single $:
+	// "$$5 and $$10", "$$HOME and $$PATH"
+	if end+1 >= len(data) || len(bytes.TrimSpace(data[2:end])) == 0 || textutil.SkipDigits(data, end+2) > end+2 ||
 		IsSpace(data[end-1]) && end+2 < len(data) && startsVariable(data[end+2]) {
 		return 2, &ast.Text{Leaf: ast.Leaf{Literal: data[:2]}}
 	}
