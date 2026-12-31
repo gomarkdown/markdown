@@ -1,6 +1,7 @@
 package markdown
 
 import (
+	"bytes"
 	"regexp"
 	"slices"
 	"testing"
@@ -2494,6 +2495,22 @@ func TestInlineFootnoteFragment(t *testing.T) {
 		})
 		if !slices.Equal(got, test.want) {
 			t.Errorf("%q: got %q, want %q", test.source, got, test.want)
+		}
+	}
+}
+
+// A '<' that starts no tag is text.
+func TestSmartypantsProcessUnclosedAngle(t *testing.T) {
+	smarty := html.NewSmartypantsRenderer(html.Smartypants)
+	for source, want := range map[string]string{
+		`a < b and "c"`:      "a < b and &ldquo;c&rdquo;",
+		`<b>"a"</b> < "b"`:   "<b>&ldquo;a&rdquo;</b> < &ldquo;b&rdquo;",
+		`<a title="x">"y" <`: `<a title="x">&ldquo;y&rdquo; <`,
+	} {
+		var out bytes.Buffer
+		smarty.Process(&out, []byte(source))
+		if got := out.String(); got != want {
+			t.Errorf("%q: got %q, want %q", source, got, want)
 		}
 	}
 }
