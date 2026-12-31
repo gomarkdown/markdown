@@ -505,6 +505,19 @@ func TestRenderLegacyFooterFallback(t *testing.T) {
 	}
 }
 
+func TestRenderFooterMultilineTitle(t *testing.T) {
+	const source = "[doc](/a \"One\nTwo\") and [site](/b \"Single\")"
+	footer := WithRenderInFooter(true)
+	legacy := testSameHTML(t, testLegacyParser, source, footer)
+	if strings.Contains(legacy, "[doc]:") || !strings.Contains(legacy, "[site]:") {
+		t.Errorf("only the single-line title should go in the legacy footer: %q", legacy)
+	}
+	commonMark := testSameHTML(t, parser.NewCommonMark, source, footer)
+	if !strings.Contains(commonMark, "[doc]:") || !strings.Contains(commonMark, "[site]:") {
+		t.Errorf("both titles should go in the CommonMark footer: %q", commonMark)
+	}
+}
+
 func TestRenderCode(t *testing.T) {
 	input := &ast.Code{}
 	input.Literal = []byte(string("val x : Int = 42"))

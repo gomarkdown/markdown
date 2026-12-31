@@ -280,12 +280,12 @@ func shortcutNeedsBrackets(node *ast.Link, commonMark bool) bool {
 	}
 }
 
-// canBeInFooter returns true if the destination of a link can be in a reference
-// definition. The legacy parser doesn't take one that is empty or spans
-// lines; one with spaces goes between angle brackets.
+// canBeInFooter reports whether a link can be written as a reference.
+// The legacy parser requires a nonempty destination and cannot read a
+// destination or title that spans multiple lines in a definition.
 func canBeInFooter(node *ast.Link, commonMark bool) bool {
-	return commonMark ||
-		(len(node.Destination) != 0 && !bytes.ContainsAny(node.Destination, "\r\n"))
+	return commonMark || (len(node.Destination) != 0 &&
+		!bytes.ContainsAny(node.Destination, "\r\n") && !bytes.ContainsAny(node.Title, "\r\n"))
 }
 
 func (r *Renderer) link(w io.Writer, node *ast.Link, entering bool) ast.WalkStatus {
