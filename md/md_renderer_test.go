@@ -1137,6 +1137,22 @@ func TestRenderAdjacentEmphasisKeepsApart(t *testing.T) {
 	}
 }
 
+func TestRenderEmphasisInsideEmphasis(t *testing.T) {
+	// Outside CommonMark *a *b* c* is not emphasis in emphasis, so the inner
+	// one needs the other delimiter.
+	for _, source := range []string{
+		"_The *Titanic* sank_\n", "*The _Titanic_ sank*\n",
+		"_a *b*_\n", "_*a* b_\n", "_a \"*b*\" c_\n",
+		"_a *b* **c** d_\n", "_a **b *c* d** e_\n",
+	} {
+		for name, p := range testParsers {
+			t.Run(name+" "+source, func(t *testing.T) {
+				testSameHTML(t, p, source)
+			})
+		}
+	}
+}
+
 func TestRenderLongEmphasisRun(t *testing.T) {
 	// A long run of adjacent emphasis must stay apart and render in linear
 	// time: each run is resolved once, not once per node.
