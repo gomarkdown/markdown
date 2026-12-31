@@ -36,3 +36,51 @@ func TestDefinitionListSyntaxRequiresExtensionInLists(t *testing.T) {
 		})
 	}
 }
+
+// Editors strip the space after the marker of an empty item.
+func TestListItemMarkerWithoutSpace(t *testing.T) {
+	doTests(t, []string{
+		"- a\n-\n- b\n",
+		"<ul>\n<li>a</li>\n<li></li>\n<li>b</li>\n</ul>\n",
+
+		"* a\n*",
+		"<ul>\n<li>a</li>\n<li></li>\n</ul>\n",
+
+		"- a\n\n-\n\n- b\n",
+		"<ul>\n<li><p>a</p></li>\n\n<li></li>\n\n<li><p>b</p></li>\n</ul>\n",
+
+		"1. a\n   - b\n   -\n   - c\n",
+		"<ol>\n<li>a\n\n<ul>\n<li>b</li>\n<li></li>\n<li>c</li>\n</ul></li>\n</ol>\n",
+
+		"+ a\n+\n",
+		"<ul>\n<li>a</li>\n<li></li>\n</ul>\n",
+
+		"   - a\n   -\n   - b\n",
+		"<ul>\n<li>a</li>\n<li></li>\n<li>b</li>\n</ul>\n",
+
+		"- a\n\n-\n",
+		"<ul>\n<li><p>a</p></li>\n\n<li></li>\n</ul>\n",
+
+		// indented under the item, or in an ordered list, it stays text
+		"- a\n  -\n- b\n",
+		"<ul>\n<li>a\n-</li>\n<li>b</li>\n</ul>\n",
+
+		"1. a\n-\n2. b\n",
+		"<ol>\n<li>a\n-</li>\n<li>b</li>\n</ol>\n",
+
+		// not in a list, a marker alone is text or an underline
+		"-\n",
+		"<p>-</p>\n",
+
+		"a\n-\n",
+		"<h2>a</h2>\n",
+
+		// a term of a definition list
+		"a\n: b\n\n-\n: c\n",
+		"<dl>\n<dt>a</dt>\n<dd>b</dd>\n<dt>-</dt>\n<dd>c</dd>\n</dl>\n",
+
+		// a line of text in an ordered list
+		"1. in\n1984.\n",
+		"<ol>\n<li>in\n1984.</li>\n</ol>\n",
+	})
+}
