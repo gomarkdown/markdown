@@ -543,7 +543,14 @@ const commonMarkURLEscapes = "\"<>\\`{}|^[]"
 func commonMarkURL(source []byte) []byte {
 	const hex = "0123456789ABCDEF"
 	result := make([]byte, 0, len(source))
-	for _, c := range source {
+	for i := 0; i < len(source); i++ {
+		c := source[i]
+		// A '%' that does not start a percent-encoded octet is encoded
+		// itself, so that the destination stays a valid URL.
+		if c == '%' && !(i+2 < len(source) && isHexDigit(source[i+1]) && isHexDigit(source[i+2])) {
+			result = append(result, '%', '2', '5')
+			continue
+		}
 		if c >= 0x80 || c <= 0x20 || strings.IndexByte(commonMarkURLEscapes, c) >= 0 {
 			result = append(result, '%', hex[c>>4], hex[c&15])
 		} else {
