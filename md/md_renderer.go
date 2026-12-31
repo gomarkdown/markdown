@@ -1143,6 +1143,11 @@ func (r *Renderer) heading(w io.Writer, node *ast.Heading, entering bool) ast.Wa
 		if node.Level == 2 {
 			underline = "---"
 		}
+		// no # precedes the first line, so a block marker in it stays escaped
+		first, _, _ := bytes.Cut(content, []byte("\n"))
+		if i := blockMarkerIndex(first, r.isCommonMark(node), 0); i >= 0 {
+			content = slices.Insert(content, i, '\\')
+		}
 		r.out(w, content)
 		r.outs(w, "\n"+underline+"\n\n")
 		return ast.SkipChildren

@@ -399,6 +399,14 @@ func TestRenderRoundTrips(t *testing.T) {
 		"\\\n00\n",         // hard line break at the start of a paragraph
 		"* *\n\t*\n",       // * * * would be a thematic break
 		"0  \n0\n-\n",      // multi-line setext heading
+		// a block marker that starts a multi-line setext heading stays escaped
+		"1984\\. A  \nnovel\n===\n",
+		"1984\\) A  \nnovel\n---\n",
+		"\\- a\\\nb\n===\n",
+		"\\+ a\\\nb\n---\n",
+		"\\# a\\\nb\n===\n",
+		"\\> a\\\nb\n===\n",
+		"> 1984\\. A  \n> novel\n> ===\n",
 		"a\\\n\\===\n",     // escaped setext underline after a hard line break
 		"a  \n    ===\n",   // and one too indented to be an underline
 		"> a\\\n===\n",     // and one in a lazy continuation line
