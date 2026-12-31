@@ -393,6 +393,13 @@ func (p *Parser) listItem(data []byte, flags *ast.ListType) int {
 		blockIndent = 4
 	}
 
+	// the fewest columns that the items of a nested list lost, and the first
+	// column of their markers. It is -1 without a nested list.
+	nestedIndent, nestedCol := -1, -1
+	if nested {
+		nestedIndent, nestedCol = lineCol, lineCol
+	}
+
 	// put the first line into the working buffer
 	raw.Write(data[line:i])
 	line = i
@@ -416,6 +423,13 @@ gatherlines:
 		indent, indentIndex := listIndent(data[line:i], 4)
 
 		chunk := data[line+indentIndex : i]
+
+		// The indentation decides which item of a nested list the line belongs
+		// to, so it must not lose more columns than that list. With 4 columns
+		// left it belongs to the nested item in any case.
+		extraIndent := textutil.SkipChar(chunk, 0, ' ')
+		keepIndent := nestedIndent >= 0 && nestedIndent < indent && nestedCol < indent+extraIndent &&
+			extraIndent < 4 && chunk[0] != '\t'
 
 		opensFence := false
 		if trackFences {
@@ -442,7 +456,10 @@ gatherlines:
 				continue
 			}
 			fenceIndent, fenceNest = indent, 0
-			fencePad = textutil.SkipChar(chunk, 0, ' ')
+			if keepIndent {
+				fenceIndent, fenceNest = nestedIndent, indent-nestedIndent
+			}
+			fencePad = extraIndent
 			opensFence = fenceMarker != ""
 			if opensFence && sublist == 0 && fenceMarker[0] == '~' {
 				parseBlocks = true
@@ -497,6 +514,16 @@ gatherlines:
 
 			if blankLines > 0 {
 				*flags |= ast.ListItemContainsBlock
+			}
+
+			keepIndent = false
+			if !definitionItem {
+				markerCol := chunkIndent + textutil.SkipChar(chunk, 0, ' ')
+				if nestedIndent < 0 {
+					nestedIndent, nestedCol = chunkIndent, markerCol
+				}
+				nestedIndent = min(nestedIndent, chunkIndent)
+				nestedCol = min(nestedCol, markerCol)
 			}
 
 			// A nested item can start with a fence or a block quote. Its lines
@@ -556,6 +583,7 @@ gatherlines:
 			var pad int
 			pad, chunk = stripColumns(data[line:i], quoteIndent)
 			raw.WriteString(strings.Repeat(" ", pad))
+			keepIndent = false
 
 		// a block quote after an empty line is part of this item if it is
 		// indented to its content. So are the next lines of the quote.
@@ -563,6 +591,9 @@ gatherlines:
 			*flags |= ast.ListItemContainsBlock
 			quoteActive = true
 			quoteIndent, quoteNest, quoteMinIndent = indent, 0, blockIndent
+			if keepIndent {
+				quoteIndent, quoteNest = nestedIndent, indent-nestedIndent
+			}
 
 		case quotePrefix(chunk) > 0 && indent < 4:
 			*flags |= ast.ListItemEndOfList
@@ -611,6 +642,9 @@ gatherlines:
 		writeBlankLines(&raw, &blankLines)
 
 		// add the line into the working buffer without prefix
+		if keepIndent {
+			raw.WriteString(strings.Repeat(" ", indent-nestedIndent))
+		}
 		raw.Write(chunk)
 
 		line = i
