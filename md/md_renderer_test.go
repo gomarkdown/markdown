@@ -706,6 +706,11 @@ func TestRenderList(t *testing.T) {
 	expected = "- aaa\n- bbb\n- ccc\n- ddd\n\n"
 	testRendering(t, input, expected)
 
+	source = []byte("- aaa\n-\n- bbb\n")
+	input = markdown.Parse(source, nil)
+	expected = "- aaa\n- \n- bbb\n\n"
+	testRendering(t, input, expected)
+
 	source = []byte("1. aaa\n2. bbb\n3. ccc\n4. ddd\n")
 	input = markdown.Parse(source, nil)
 	expected = "1. aaa\n2. bbb\n3. ccc\n4. ddd\n\n"

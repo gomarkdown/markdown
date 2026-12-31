@@ -23,6 +23,16 @@ func uliPrefix(data []byte) int {
 	return i + 2
 }
 
+// bareBulletPrefix returns the length of the prefix of an unordered list item
+// with nothing after its marker, not even a space, or 0 if data isn't one.
+func bareBulletPrefix(data []byte) int {
+	i := textutil.SkipCharN(data, 0, ' ', 3)
+	if i >= len(data) || !byteIn(data[i], "*+-") || i+1 < len(data) && data[i+1] != '\n' {
+		return 0
+	}
+	return i + 1
+}
+
 // returns ordered list item prefix
 func oliPrefix(data []byte) int {
 	// start with up to 3 spaces
@@ -270,6 +280,7 @@ func trackListFence(fullLine, chunk []byte, indent, fenceCol int, marker *string
 // Assumes initial prefix is already removed if this is a sublist.
 func (p *Parser) listItem(data []byte, flags *ast.ListType) int {
 	isDefinitionList := *flags&ast.ListTypeDefinition != 0
+	isBulletList := *flags&(ast.ListTypeDefinition|ast.ListTypeOrdered) == 0
 	itemIndent, _ := listIndent(data, 3)
 
 	var (
@@ -290,6 +301,12 @@ func (p *Parser) listItem(data []byte, flags *ast.ListType) int {
 		// reset definition term flag
 		if i > 0 {
 			*flags &= ^ast.ListTypeTerm
+		}
+	}
+	// in an open list, a marker alone on its line is an item too
+	if i == 0 && isBulletList {
+		if i = bareBulletPrefix(data); i > 0 {
+			bulletChar = data[i-1]
 		}
 	}
 	if i == 0 {
@@ -435,6 +452,13 @@ gatherlines:
 		definitionItem := p.extensions&DefinitionLists != 0 && dliPrefix(chunk) > 0
 		// evaluate how this line fits in
 		switch {
+		// is this the next item, with nothing after its marker?
+		case isBulletList && indent <= itemIndent && bareBulletPrefix(chunk) > 0:
+			if blankLines > 0 {
+				*flags |= ast.ListItemContainsBlock
+			}
+			break gatherlines
+
 		// is this a nested list item?
 		case isListItemLine(chunk) || definitionItem || (nested && isNestedListLine(data[line:i], chunk, lineCol, nestCols)):
 
