@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"io"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/gomarkdown/markdown/internal/textutil"
 	"github.com/gomarkdown/markdown/parser"
@@ -41,13 +43,37 @@ func byteAt(text []byte, i int) byte {
 	return text[i]
 }
 
-// dashes are the en dash and the em dash. A quote next to one is treated like a
-// quote next to "--".
-var dashes = [...][]byte{[]byte("–"), []byte("—")}
+// asciiBefore returns the character before a quote that comes after text. A
+// Unicode space, dash or opening punctuation mark gives the ASCII one that a
+// quote treats the same. For other characters it is the last byte.
+func asciiBefore(text []byte) byte {
+	c, size := utf8.DecodeLastRune(text)
+	switch {
+	case size < 2:
+	case unicode.IsSpace(c):
+		return ' '
+	case unicode.Is(unicode.Pd, c):
+		return '-'
+	case unicode.In(c, unicode.Ps, unicode.Pi) || c == '¿' || c == '¡':
+		return '('
+	}
+	return text[len(text)-1]
+}
 
-// hasDash reports whether text has a dash at the end that match looks at.
-func hasDash(text []byte, match func(text, dash []byte) bool) bool {
-	return match(text, dashes[0]) || match(text, dashes[1])
+// asciiAfter is like asciiBefore for the character after a quote, where a
+// closing punctuation mark matters and not an opening one.
+func asciiAfter(text []byte) byte {
+	c, size := utf8.DecodeRune(text)
+	switch {
+	case size < 2:
+	case unicode.IsSpace(c):
+		return ' '
+	case unicode.Is(unicode.Pd, c):
+		return '-'
+	case unicode.In(c, unicode.Pe, unicode.Pf):
+		return ')'
+	}
+	return byteAt(text, 0)
 }
 
 func isDigit(c byte) bool { return c >= '0' && c <= '9' }
@@ -221,11 +247,7 @@ func (r *SPRenderer) smartDoubledQuote(out *bytes.Buffer, previousChar byte, tex
 // quoteToken writes the quote mark that the n-byte token at the start of
 // text stands for, and returns n-1, the bytes it used after text[0].
 func (r *SPRenderer) quoteToken(out *bytes.Buffer, previous byte, text []byte, n int, quote byte, isOpen *bool, addNBSP bool) int {
-	next := byteAt(text, n)
-	if hasDash(text[n:], bytes.HasPrefix) {
-		next = '-'
-	}
-	smartQuote(out, previous, next, quote, isOpen, addNBSP, r.beforeMarkup)
+	smartQuote(out, previous, asciiAfter(text[n:]), quote, isOpen, addNBSP, r.beforeMarkup)
 	return n - 1
 }
 
@@ -379,8 +401,8 @@ func (r *SPRenderer) process(w io.Writer, text []byte, previous byte) {
 			if i > 0 {
 				previous = text[i-1]
 				// but 5/12–5/20 is a range of dates, not a fraction
-				if !isDigit(text[i]) && hasDash(text[:i], bytes.HasSuffix) {
-					previous = '-'
+				if !isDigit(text[i]) {
+					previous = asciiBefore(text[:i])
 				}
 			}
 			r.tmp.Reset()
