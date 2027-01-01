@@ -182,9 +182,26 @@ func isBeforeMarkup(text *ast.Text) bool {
 	return true
 }
 
+// isLinkDestinationText reports whether text is the visible form of its
+// parent link's destination, as an autolink's text is. Smartypants must
+// not rewrite it: https://example.com/a_(c) is not a copyright sign, and
+// a--b in a URL is not an en dash.
+func isLinkDestinationText(text *ast.Text) bool {
+	link, ok := text.Parent.(*ast.Link)
+	if !ok || link.NoteID != 0 {
+		return false
+	}
+	if bytes.Equal(text.Literal, link.Destination) {
+		return true
+	}
+	// An email autolink shows the address, without the mailto: scheme.
+	return bytes.HasPrefix(link.Destination, []byte("mailto:")) &&
+		bytes.Equal(text.Literal, link.Destination[len("mailto:"):])
+}
+
 // Text writes ast.Text node
 func (r *Renderer) Text(w io.Writer, text *ast.Text) {
-	if r.Opts.Flags&Smartypants != 0 {
+	if r.Opts.Flags&Smartypants != 0 && !isLinkDestinationText(text) {
 		r.textBuf.Reset()
 		EscapeHTML(&r.textBuf, text.Literal)
 		r.sr.beforeMarkup = isBeforeMarkup(text)

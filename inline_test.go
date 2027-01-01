@@ -1936,6 +1936,25 @@ func TestInlineComments(t *testing.T) {
 	doTestsInlineParam(t, tests, TestParams{Flags: html.Smartypants | html.SmartypantsDashes})
 }
 
+// An autolink's text is the URL itself, so smartypants must not rewrite
+// (c), -- or ... inside it, while ordinary link text still gets them.
+func TestSmartypantsLeavesAutolinkTextAlone(t *testing.T) {
+	var tests = []string{
+		"https://example.com/a_(c)\n",
+		"<p><a href=\"https://example.com/a_(c)\">https://example.com/a_(c)</a></p>\n",
+
+		"<https://example.com/a--b>\n",
+		"<p><a href=\"https://example.com/a--b\">https://example.com/a--b</a></p>\n",
+
+		"<foo--bar@example.com>\n",
+		"<p><a href=\"mailto:foo--bar@example.com\">foo--bar@example.com</a></p>\n",
+
+		"[(c) -- text](https://example.com)\n",
+		"<p><a href=\"https://example.com\">&copy; &mdash; text</a></p>\n",
+	}
+	doTestsInlineParam(t, tests, TestParams{extensions: parser.CommonExtensions, Flags: html.Smartypants | html.SmartypantsDashes})
+}
+
 func TestSmartDoubleQuotes(t *testing.T) {
 	var tests = []string{
 		"this should be normal \"quoted\" text.\n",
