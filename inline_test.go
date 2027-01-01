@@ -87,6 +87,29 @@ func TestNoIntraEmphasis(t *testing.T) {
 		"a_b_ c, d_e_. _f_\n",
 		"<p>a_b_ c, d_e_. <em>f</em></p>\n",
 
+		// or strong emphasis
+		"mcp__github__create_issue\n",
+		"<p>mcp__github__create_issue</p>\n",
+
+		"a__b__ c, a__b_ c, a_____b, a___b___. __d__\n",
+		"<p>a__b__ c, a__b_ c, a_____b, a___b___. <strong>d</strong></p>\n",
+
+		// or closes it
+		"__a__b__ ___a___b___ __a__b\n",
+		"<p><strong>a__b</strong> <strong><em>a___b</em></strong> __a__b</p>\n",
+
+		// an escaped underscore is not part of the run
+		"a\\__b_ a\\___b__\n",
+		"<p>a_<em>b</em> a_<strong>b</strong></p>\n",
+
+		// next to punctuation they are not inside a word
+		"__init__.py (__a__) \"__b__\" __c__\u2122\n",
+		"<p><strong>init</strong>.py (<strong>a</strong>) &quot;<strong>b</strong>&quot; <strong>c</strong>\u2122</p>\n",
+
+		// stars still open and close strong emphasis inside a word
+		"a**b**c\n",
+		"<p>a<strong>b</strong>c</p>\n",
+
 		// neither does a star between a word and punctuation
 		"by Bo Li*, Fanyi Pu*, and Ge Zhang\n",
 		"<p>by Bo Li*, Fanyi Pu*, and Ge Zhang</p>\n",
