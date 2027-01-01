@@ -219,7 +219,7 @@ func (r *Renderer) reserveDefinedLabels(doc ast.Node) {
 			hasCheckedBox = true
 		}
 		if item, ok := node.(*ast.ListItem); ok && entering && len(item.RefLink) > 0 {
-			// The legacy parser stores [^id] and [id] under the same key.
+			// Keep a footer link label from reusing a footnote's label.
 			r.footerLabels[normalizeLabel(string(item.RefLink), commonMark)] = ""
 		}
 		if ref, ok := node.(*ast.ReferenceDefinition); ok && entering {

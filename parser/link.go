@@ -245,7 +245,13 @@ func link(p *Parser, data []byte, offset int) (int, ast.Node) {
 				footnoteNode = &ast.ListItem{}
 			}
 			// find the reference with matching id
-			lr, ok := p.getRef(string(id))
+			var lr *reference
+			var ok bool
+			if t == linkDeferredFootnote {
+				lr, ok = p.getFootnote(string(id))
+			} else {
+				lr, ok = p.getRef(string(id))
+			}
 			if !ok {
 				return 0, nil
 			}

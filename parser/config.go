@@ -105,6 +105,7 @@ func NewWithExtensions(extension Extensions) *Parser {
 	doc := &ast.Document{}
 	p := Parser{
 		refs:                 make(map[string]*reference),
+		noteRefs:             make(map[string]*reference),
 		noteSlugs:            make(map[string]*reference),
 		maxNesting:           maxNesting,
 		Doc:                  doc,
