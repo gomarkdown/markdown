@@ -114,7 +114,7 @@ func onEnter(entering bool, write func()) ast.WalkStatus {
 }
 
 // emphasisChar returns the delimiter character of an emphasis or strong node.
-// It's * except in three cases:
+// It's * except in four cases:
 //
 //   - Emphasis or strong that is all the content of other emphasis: **foo**
 //     would be strong instead of emphasis in emphasis, ***foo*** parses as
@@ -125,6 +125,8 @@ func onEnter(entering bool, write func()) ast.WalkStatus {
 //     into a single <em>a**b</em>, so the delimiters alternate: *a*_b_.
 //   - Emphasis next to other content of emphasis written with *, outside
 //     CommonMark: *a _b_ c* (closesOuterEmph).
+//   - Emphasis at the start or end of emphasis, or strong of strong, in
+//     CommonMark: *_a!_, b* (mergesWithParent).
 //
 // Otherwise * is preferred because, unlike _, it also works inside a word.
 // The result is cached so a run of adjacent siblings is resolved only once.
@@ -174,7 +176,7 @@ func (r *Renderer) setNestedEmphasisChars(node ast.Node) {
 	parent := node.GetParent()
 	if !isEmphasis(parent) || soleChild(parent) != node {
 		r.emphasisChars[node] = "*"
-		if r.closesOuterEmph(node) {
+		if r.closesOuterEmph(node) || r.mergesWithParent(node) && r.emphasisChar(parent) == "*" {
 			r.emphasisChars[node] = "_"
 		}
 		return
@@ -218,6 +220,17 @@ func (r *Renderer) closesOuterEmph(node ast.Node) bool {
 		outer = outer.GetParent()
 	}
 	return isEmphasis(outer) && r.emphasisChar(outer) == "*"
+}
+
+// mergesWithParent reports whether the delimiters of node would touch those of
+// emphasis of the same kind around it in CommonMark: in **a!*, b* the * after
+// the punctuation can also open emphasis, so by the rule of 3 it doesn't match
+// the ** before it. Inside a word _ is not a delimiter, so there node keeps *.
+func (r *Renderer) mergesWithParent(node ast.Node) bool {
+	parent := node.GetParent()
+	return isEmphasis(parent) && isStrong(parent) == isStrong(node) && r.isCommonMark(node) &&
+		(visibleSibling(node, true) == nil || visibleSibling(node, false) == nil) &&
+		!wordAround(node, true) && !wordAround(node, false)
 }
 
 // isDeepStrongStack reports whether node is in a stack of four or more strong
