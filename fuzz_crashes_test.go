@@ -612,6 +612,8 @@ func TestEmphasisSearchLinear(t *testing.T) {
 		"triple star inword":  strings.Repeat("***(*", n/5) + strings.Repeat("b c", n/3),
 		"triple tilde inword": strings.Repeat("~~~(~", n/5) + strings.Repeat("b c", n/3),
 		"link fallback tail":  strings.Repeat("*a**", n/4) + "[x](" + strings.Repeat("b", n) + "*c",
+		"under run inword":    "a" + strings.Repeat("_", 4*n),
+		"under runs inword":   "__a" + strings.Repeat("__a", n),
 	} {
 		t.Run(name, func(t *testing.T) {
 			parseWithParserShortTimeout(t, input, parser.New())

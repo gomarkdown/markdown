@@ -19,6 +19,21 @@ func emphasis(p *Parser, data []byte, offset int) (int, ast.Node) {
 		}
 	}
 	inWord := !atWordBoundary(data[:offset])
+	if data[offset] == '_' && p.extensions&NoIntraEmphasis != 0 {
+		// A longer run doesn't open emphasis here. Return before looking for
+		// its start, which would walk over the run for each of its characters.
+		if bytes.HasPrefix(data[offset:], []byte("____")) {
+			return 0, nil
+		}
+		start := offset
+		for start > 0 && data[start-1] == '_' && !isEscape(data, start-1) {
+			start--
+		}
+		// find_all('dt', class_='sig'), mcp__server__tool
+		if !atWordBoundary(data[:start]) {
+			return 0, nil
+		}
+	}
 	data = data[offset:]
 	c := data[0]
 
@@ -47,9 +62,8 @@ func emphasis(p *Parser, data []byte, offset int) (int, ast.Node) {
 		if c == '~' {
 			return 0, nil
 		}
-		// find_all('dt', class_='sig')
 		// int*, char*
-		if inWord && p.extensions&NoIntraEmphasis != 0 && (c == '_' || IsPunctuation(data[1])) {
+		if inWord && p.extensions&NoIntraEmphasis != 0 && IsPunctuation(data[1]) {
 			return 0, nil
 		}
 		ret, node := helperEmphasis(p, data[1:], c, inWord)
@@ -255,6 +269,20 @@ func atWordBoundary(data []byte) bool {
 	return IsPunctuation2(last) || startsWithSymbol(last)
 }
 
+// endOfRunInWord returns the index after the run of underscores at data[i] if
+// the run is inside a word and NoIntraEmphasis makes it text, or 0 otherwise.
+func (p *Parser) endOfRunInWord(data []byte, i int) int {
+	if data[i] != '_' || p.extensions&NoIntraEmphasis == 0 || atWordBoundary(data[:i]) {
+		return 0
+	}
+	end := textutil.SkipChar(data, i, '_')
+	rest := data[end:]
+	if len(rest) == 0 || IsSpace(rest[0]) || IsPunctuation2(rest) || startsWithSymbol(rest) {
+		return 0
+	}
+	return end
+}
+
 // helperEmphasis parses single emphasis, data starts after its opener. inWord
 // is true if the opener is inside a word.
 func helperEmphasis(p *Parser, data []byte, c byte, inWord bool) (int, ast.Node) {
@@ -339,6 +367,11 @@ func helperDoubleEmphasis(p *Parser, data []byte, c byte) (int, ast.Node) {
 		i += length
 
 		if i+1 < len(data) && data[i] == c && data[i+1] == c && i > 0 && !IsSpace(data[i-1]) {
+			if end := p.endOfRunInWord(data, i); end > 0 {
+				i = end
+				continue
+			}
+
 			// A triple closer may close an inner single emphasis before the
 			// strong emphasis (for example, **bold *ital***).
 			contentEnd := i
@@ -430,6 +463,11 @@ func helperTripleEmphasis(p *Parser, data []byte, offset int, c byte, inWord boo
 
 		// skip symbols preceded by whitespace
 		if data[i] != c || IsSpace(data[i-1]) {
+			continue
+		}
+
+		if end := p.endOfRunInWord(data, i); end > 0 {
+			i = end
 			continue
 		}
 
