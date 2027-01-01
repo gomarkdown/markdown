@@ -78,6 +78,11 @@ func hasSpaceParenTitle(dest []byte) bool {
 // not split.
 func linkTarget(dest, title []byte, commonMark, escapePipe bool) string {
 	hasSpace := bytes.ContainsFunc(dest, func(c rune) bool { return c <= ' ' || c == 0x7f })
+	// The legacy parser sees a quote after whitespace as a title delimiter,
+	// even inside <...>. Match the whitespace accepted by parseInlineLink.
+	titleQuote := func(i int, c byte) bool {
+		return !commonMark && (c == '\'' || c == '"') && i > 0 && strings.IndexByte(" \t\n\r\f\v", dest[i-1]) >= 0
+	}
 	var target string
 	if len(dest) == 0 && (commonMark || len(title) > 0) {
 		// Without <>, the legacy parser reads the title as the destination.
@@ -85,8 +90,8 @@ func linkTarget(dest, title []byte, commonMark, escapePipe bool) string {
 	} else if (commonMark && hasSpace) || bytes.ContainsAny(dest, " \t") {
 		// Legacy inline link parsing still pairs parentheses inside <...>.
 		parens := !commonMark && !hasBalancedParens(dest)
-		target = "<" + string(backslashEscape(dest, func(_ int, c byte) bool {
-			return c == '\\' || c == '&' || c == '<' || c == '>' || ((c == '(' || c == ')') && parens)
+		target = "<" + string(backslashEscape(dest, func(i int, c byte) bool {
+			return c == '\\' || c == '&' || c == '<' || c == '>' || ((c == '(' || c == ')') && parens) || titleQuote(i, c)
 		})) + ">"
 	} else {
 		parens := !hasBalancedParens(dest) || (!commonMark && len(title) == 0 && hasSpaceParenTitle(dest))
@@ -94,8 +99,12 @@ func linkTarget(dest, title []byte, commonMark, escapePipe bool) string {
 			// the legacy parser decodes an entity, so a literal one must be
 			// escaped, but ?a=1&b=2 can stay as it is
 			return c == '\\' || (c == '&' && (commonMark || startsWithEntity(dest[i:]))) || c == '<' || c == '>' ||
-				((c == '(' || c == ')') && parens)
+				((c == '(' || c == ')') && parens) || titleQuote(i, c)
 		}))
+	}
+	if !commonMark && hasSpace {
+		// A literal CR would be normalized to LF before the link is parsed.
+		target = strings.ReplaceAll(target, "\r", "&#13;")
 	}
 	// A table cell ends at an unescaped |, and the destination was unescaped
 	// when it was parsed.
