@@ -797,6 +797,21 @@ func TestCompletePageTitleIsEscapedWhenSmartypantsIsOn(t *testing.T) {
 	}
 }
 
+func TestSmartQuotesDoNotCarryFromTitleOrTOC(t *testing.T) {
+	const keys = `The " key and the ' key`
+	const want = "The &ldquo; key and the &lsquo; key"
+	for _, flags := range []html.Flags{html.TOC, html.CompletePage, html.CompletePage | html.TOC} {
+		r := html.NewRenderer(html.RendererOptions{Flags: flags | html.Smartypants, Title: keys})
+		got := ToHTML([]byte("# "+keys+"\n"), parser.New(), r)
+		if !bytes.Contains(got, []byte(">"+want+"</h1>")) {
+			t.Errorf("flags %v: heading inherited quote state\n%s", flags, got)
+		}
+		if flags&html.TOC != 0 && !bytes.Contains(got, []byte(">"+want+"</a>")) {
+			t.Errorf("flags %v: TOC inherited title quote state\n%s", flags, got)
+		}
+	}
+}
+
 func TestHeadingIDsDoNotCarryAcrossDocuments(t *testing.T) {
 	ext := parser.CommonExtensions | parser.AutoHeadingIDs
 	r := html.NewRenderer(html.RendererOptions{})
