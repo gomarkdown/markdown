@@ -44,6 +44,10 @@ type Parser struct {
 	extensions Extensions
 
 	refs map[string]*reference
+	// noteRefs holds footnote definitions by label. They are separate from
+	// refs, so [^id] and [id] can both be defined without overwriting
+	// each other.
+	noteRefs map[string]*reference
 	// noteSlugs holds the footnotes by the slug of their fragment, which
 	// is the id the HTML renderer gives them.
 	noteSlugs map[string]*reference
@@ -58,8 +62,8 @@ type Parser struct {
 	indexCnt       int // incremented after every index
 
 	// Footnotes need to be ordered as well as available to quickly check for
-	// presence. If a ref is also a footnote, it's stored both in refs and here
-	// in notes. Slice is nil if footnotes not enabled.
+	// presence, so a used footnote is stored both in noteRefs and here in
+	// notes. Slice is nil if footnotes not enabled.
 	notes []*reference
 
 	tip                  ast.Node // = doc
@@ -170,19 +174,30 @@ func (p *Parser) expandRef(ref *reference) bool {
 	return true
 }
 
+// overrideRef returns the reference ReferenceOverride supplies for refid.
+// The second result reports whether it supplied one, including a nil
+// reference, which vetoes the label.
+func (p *Parser) overrideRef(refid string) (*reference, bool) {
+	if p.ReferenceOverride == nil {
+		return nil, false
+	}
+	r, overridden := p.ReferenceOverride(refid)
+	if !overridden {
+		return nil, false
+	}
+	if r == nil {
+		return nil, true
+	}
+	return &reference{
+		link:       []byte(r.Link),
+		title:      []byte(r.Title),
+		text:       []byte(r.Text),
+		overridden: true}, true
+}
+
 func (p *Parser) getRef(refid string) (ref *reference, found bool) {
-	if p.ReferenceOverride != nil {
-		r, overridden := p.ReferenceOverride(refid)
-		if overridden {
-			if r == nil {
-				return nil, false
-			}
-			return &reference{
-				link:       []byte(r.Link),
-				title:      []byte(r.Title),
-				text:       []byte(r.Text),
-				overridden: true}, true
-		}
+	if ref, overridden := p.overrideRef(refid); overridden {
+		return ref, ref != nil
 	}
 	// Labels match case-insensitively, with consecutive internal
 	// whitespace collapsed to a single space.
@@ -190,12 +205,28 @@ func (p *Parser) getRef(refid string) (ref *reference, found bool) {
 		ref, found = p.refs[commonMarkLabel([]byte(refid))]
 	} else {
 		key := textutil.LegacyLabel(refid)
-		// A whitespace-only label must not match an empty footnote [^].
-		if key == "" && refid != "" {
+		// A whitespace-only label is not a reference.
+		if key == "" {
 			return nil, false
 		}
 		ref, found = p.refs[key]
 	}
+	return ref, found
+}
+
+// getFootnote is getRef for a footnote label: only a footnote definition
+// (or ReferenceOverride) resolves it, never a link reference definition
+// that happens to share the label.
+func (p *Parser) getFootnote(refid string) (ref *reference, found bool) {
+	if ref, overridden := p.overrideRef(refid); overridden {
+		return ref, ref != nil
+	}
+	key := textutil.LegacyLabel(refid)
+	// A whitespace-only label must not match an empty footnote [^].
+	if key == "" && refid != "" {
+		return nil, false
+	}
+	ref, found = p.noteRefs[key]
 	return ref, found
 }
 

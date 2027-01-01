@@ -202,6 +202,27 @@ func TestReferenceLabelWhitespace(t *testing.T) {
 	}, TestParams{extensions: parser.CommonExtensions | parser.Footnotes})
 }
 
+// A footnote definition and a link reference definition may share a
+// label: [^x] resolves to the footnote and [x] to the link, whichever
+// definition comes first, and neither resolves to the other kind.
+func TestFootnoteAndReferenceSameLabel(t *testing.T) {
+	footnote := "<sup class=\"footnote-ref\" id=\"fnref:x\"><a href=\"#fn:x\">1</a></sup>"
+	list := "\n<div class=\"footnotes\">\n\n<hr>\n\n<ol>\n<li id=\"fn:x\">footnote</li>\n</ol>\n\n</div>\n"
+	doTestsParam(t, []string{
+		"Text[^x] [link][x] [x]\n\n[^x]: footnote\n[x]: http://ref\n",
+		"<p>Text" + footnote + " <a href=\"http://ref\">link</a> <a href=\"http://ref\">x</a></p>\n" + list,
+
+		"Text[^x] [link][x] [x]\n\n[x]: http://ref\n[^x]: footnote\n",
+		"<p>Text" + footnote + " <a href=\"http://ref\">link</a> <a href=\"http://ref\">x</a></p>\n" + list,
+
+		"[x] and Text[^x]\n\n[^x]: footnote\n",
+		"<p>[x] and Text" + footnote + "</p>\n" + list,
+
+		"[x] and Text[^x]\n\n[x]: http://ref\n",
+		"<p><a href=\"http://ref\">x</a> and Text[^x]</p>\n",
+	}, TestParams{extensions: parser.CommonExtensions | parser.Footnotes})
+}
+
 // A reference destination in angle brackets may contain spaces, like the
 // inline form [foo](</my uri>) and CommonMark mode: the brackets, not
 // whitespace, delimit it.
