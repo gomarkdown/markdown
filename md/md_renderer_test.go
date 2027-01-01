@@ -829,6 +829,14 @@ func TestRenderFootnotes(t *testing.T) {
 			testSameHTML(t, footnotes, source)
 		})
 	}
+	for _, source := range []string{
+		"[1](/guide) note[^1]\n\n[^1]: details\n",
+		"[Docs](/guide) note[^docs]\n\n[^docs]: details\n",
+		"[ref](/guide) note^[ref]\n",
+		"[doc](/a) [doc](/b) note[^doc-2]\n\n[^doc-2]: details\n",
+	} {
+		testSameHTML(t, footnotes, source, WithRenderInFooter(true))
+	}
 	input := footnotes().Parse([]byte("a[^1]\n\n[^1]: note\n"))
 	testRendering(t, input, "a[^1]\n\n[^1]: note\n\n")
 	input = footnotes().Parse([]byte("a^[Hello, world.]\n"))

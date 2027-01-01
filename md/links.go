@@ -218,6 +218,10 @@ func (r *Renderer) reserveDefinedLabels(doc ast.Node) {
 		if box, ok := node.(*ast.Checkbox); ok && box.Checked {
 			hasCheckedBox = true
 		}
+		if item, ok := node.(*ast.ListItem); ok && entering && len(item.RefLink) > 0 {
+			// The legacy parser stores [^id] and [id] under the same key.
+			r.footerLabels[normalizeLabel(string(item.RefLink), commonMark)] = ""
+		}
 		if ref, ok := node.(*ast.ReferenceDefinition); ok && entering {
 			key := normalizeLabel(string(ref.Label), commonMark)
 			if _, exists := r.footerLabels[key]; !commonMark || !exists {
