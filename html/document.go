@@ -30,9 +30,21 @@ func (r *Renderer) RenderHeader(w io.Writer, doc ast.Node) {
 			r.sr.inSingleQuote, r.sr.inDoubleQuote = false, false
 		}
 	}
+	// The page title and the TOC are separate from the body. Neither can
+	// open a quote for the next section, even when it repeats the same text.
+	var single, double bool
+	if r.sr != nil {
+		single, double = r.sr.inSingleQuote, r.sr.inDoubleQuote
+	}
 	r.writeDocumentHeader(w)
+	if r.sr != nil {
+		r.sr.inSingleQuote, r.sr.inDoubleQuote = single, double
+	}
 	if r.Opts.Flags&TOC != 0 {
 		r.writeTOC(w, doc)
+		if r.sr != nil {
+			r.sr.inSingleQuote, r.sr.inDoubleQuote = single, double
+		}
 	}
 }
 
