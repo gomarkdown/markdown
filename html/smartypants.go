@@ -263,6 +263,19 @@ func (r *SPRenderer) smartBacktick(out *bytes.Buffer, previousChar byte, text []
 	return 0
 }
 
+// A Unicode space between a fraction and its unit is a word boundary,
+// but a dash between dates (5/12–5/20) is not.
+func fractionBoundary(rest []byte) bool {
+	if len(rest) == 0 {
+		return true
+	}
+	if rest[0] < utf8.RuneSelf {
+		return wordBoundary(rest[0]) && rest[0] != '/'
+	}
+	c, _ := utf8.DecodeRune(rest)
+	return unicode.IsSpace(c)
+}
+
 func (r *SPRenderer) smartNumberGeneric(out *bytes.Buffer, previousChar byte, text []byte) int {
 	if wordBoundary(previousChar) && previousChar != '/' && len(text) >= 3 {
 		// is it of the form digits/digits(word boundary)?, i.e., \d+/\d+\b
@@ -285,7 +298,7 @@ func (r *SPRenderer) smartNumberGeneric(out *bytes.Buffer, previousChar byte, te
 			out.WriteByte(text[0])
 			return 0
 		}
-		if len(text) == denEnd || wordBoundary(text[denEnd]) && text[denEnd] != '/' {
+		if fractionBoundary(text[denEnd:]) {
 			if !r.plainText {
 				out.WriteString("<sup>")
 			}
@@ -317,9 +330,8 @@ func (r *SPRenderer) smartNumber(out *bytes.Buffer, previousChar byte, text []by
 			if string(text[:3]) != fraction.token {
 				continue
 			}
-			boundary := len(text) == 3 || wordBoundary(text[3]) && text[3] != '/'
 			suffix := text[3:]
-			if boundary || fraction.suffix != "" && len(suffix) >= len(fraction.suffix) && bytes.EqualFold(suffix[:len(fraction.suffix)], []byte(fraction.suffix)) {
+			if fractionBoundary(suffix) || fraction.suffix != "" && len(suffix) >= len(fraction.suffix) && bytes.EqualFold(suffix[:len(fraction.suffix)], []byte(fraction.suffix)) {
 				out.WriteString(fraction.entity)
 				return 2
 			}
@@ -410,9 +422,13 @@ func (r *SPRenderer) process(w io.Writer, text []byte, previous byte) {
 			}
 			if i > 0 {
 				previous = text[i-1]
-				// but 5/12–5/20 is a range of dates, not a fraction
 				if !isDigit(text[i]) {
 					previous = asciiBefore(text[:i])
+				} else if previous >= utf8.RuneSelf {
+					// For fractions, recognize spaces but not Unicode dashes.
+					if c, _ := utf8.DecodeLastRune(text[:i]); unicode.IsSpace(c) {
+						previous = ' '
+					}
 				}
 			}
 			r.tmp.Reset()
