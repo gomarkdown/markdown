@@ -2130,6 +2130,8 @@ func TestSmartAngledDoubleQuotesNBSP(t *testing.T) {
 
 func TestSmartFractions(t *testing.T) {
 	var tests = []string{
+		"1\u00a01/2 cup, 3/4\u202fkg, 1/2–3/4\n",
+		"<p>1\u00a0&frac12; cup, &frac34;\u202fkg, 1/2–3/4</p>\n",
 		"1/2, 1/4 and 3/4; 1/4th and 3/4ths\n",
 		"<p>&frac12;, &frac14; and &frac34;; &frac14;th and &frac34;ths</p>\n",
 		"1/2/2015, 1/4/2015, 3/4/2015; 2015/1/2, 2015/1/4, 2015/3/4.\n",
@@ -2138,6 +2140,8 @@ func TestSmartFractions(t *testing.T) {
 	doTestsInlineParam(t, tests, TestParams{Flags: html.Smartypants})
 
 	tests = []string{
+		"1\u202f2/3\u00a0cup, 11⁄16\u2009in, 5/12–5/20\n",
+		"<p>1\u202f<sup>2</sup>&frasl;<sub>3</sub>\u00a0cup, <sup>11</sup>&frasl;<sub>16</sub>\u2009in, 5/12–5/20</p>\n",
 		"1/2, 2/3, 81/100 and 1000000/1048576.\n",
 		"<p><sup>1</sup>&frasl;<sub>2</sub>, <sup>2</sup>&frasl;<sub>3</sub>, <sup>81</sup>&frasl;<sub>100</sub> and <sup>1000000</sup>&frasl;<sub>1048576</sub>.</p>\n",
 		"1/2/2015, 1/4/2015, 3/4/2015; 2015/1/2, 2015/1/4, 2015/3/4.\n",
