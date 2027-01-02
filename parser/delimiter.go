@@ -1,5 +1,7 @@
 package parser
 
+import "bytes"
+
 // delimiterTable maps opening delimiters to their matching closing delimiter
 // in one input buffer. Matching is nested and can ignore escaped delimiters.
 type delimiterTable struct {
@@ -8,31 +10,57 @@ type delimiterTable struct {
 	honorEscapes   bool
 	escapePrevious bool
 	trackNested    bool
-	closeAt        []int
-	nested         []bool
+	built          bool
+	// closeAt has the distance from each matched opening delimiter to its
+	// closing delimiter, with the top bit set if a pair is nested inside.
+	// It is 0 for all other positions. closeAtWide is used instead if the
+	// distance can need more than 31 bits.
+	closeAt     []uint32
+	closeAtWide []uint64
 }
 
 func (t *delimiterTable) lookup(open int) (closeAt int, nested, ok bool) {
 	t.ensure()
-	if open < 0 || open >= len(t.closeAt) || t.closeAt[open] < 0 {
+	if open < 0 || open >= len(t.data) {
 		return 0, false, false
 	}
-	nested = t.trackNested && t.nested[open]
-	return t.closeAt[open], nested, true
+	if t.closeAtWide != nil {
+		return delimiterAt(t.closeAtWide, open)
+	}
+	return delimiterAt(t.closeAt, open)
+}
+
+func delimiterAt[T uint32 | uint64](closeAt []T, open int) (int, bool, bool) {
+	if len(closeAt) == 0 {
+		return 0, false, false
+	}
+	v := closeAt[open]
+	nestedBit := ^(^T(0) >> 1)
+	if v&^nestedBit == 0 {
+		return 0, false, false
+	}
+	return open + int(v&^nestedBit), v&nestedBit != 0, true
 }
 
 func (t *delimiterTable) ensure() {
-	if t.closeAt != nil {
+	if t.built {
 		return
 	}
-	n := len(t.data)
-	t.closeAt = make([]int, n)
-	if t.trackNested {
-		t.nested = make([]bool, n)
+	t.built = true
+	if bytes.IndexByte(t.data, t.close) < 0 {
+		return
 	}
-	for i := range t.closeAt {
-		t.closeAt[i] = -1
+	if uint64(len(t.data)) < 1<<31 {
+		t.closeAt = make([]uint32, len(t.data))
+		fillDelimiters(t, t.closeAt)
+	} else {
+		t.closeAtWide = make([]uint64, len(t.data))
+		fillDelimiters(t, t.closeAtWide)
 	}
+}
+
+func fillDelimiters[T uint32 | uint64](t *delimiterTable, closeAt []T) {
+	nestedBit := ^(^T(0) >> 1)
 	stack := make([]int, 0, 16)
 	backslashes := 0
 	for i, c := range t.data {
@@ -57,9 +85,9 @@ func (t *delimiterTable) ensure() {
 			}
 			opening := stack[len(stack)-1]
 			stack = stack[:len(stack)-1]
-			t.closeAt[opening] = i
+			closeAt[opening] |= T(i - opening)
 			if t.trackNested && len(stack) > 0 {
-				t.nested[stack[len(stack)-1]] = true
+				closeAt[stack[len(stack)-1]] |= nestedBit
 			}
 		}
 	}

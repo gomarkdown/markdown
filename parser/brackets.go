@@ -134,7 +134,7 @@ func (t *bracketTable) lookup(open int) (closeAt int, nested, ok bool) {
 }
 
 func (t *bracketTable) ensure() {
-	if t.pairs.closeAt != nil {
+	if t.pairs.built {
 		return
 	}
 	t.pairs = delimiterTable{
