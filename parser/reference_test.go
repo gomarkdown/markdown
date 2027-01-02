@@ -105,3 +105,66 @@ func TestReferenceDefinitionSkipsFootnotes(t *testing.T) {
 		t.Fatalf("footnote should not create ReferenceDefinition, got %+v", def)
 	}
 }
+
+func TestReferenceDefinitionRequiresDestination(t *testing.T) {
+	cases := []struct {
+		name           string
+		input          string
+		wantParagraphs int
+		wantLinks      int
+	}{
+		{
+			name:           "missing destination before shortcut",
+			input:          "[foo]:\n\n[foo]\n",
+			wantParagraphs: 2,
+			wantLinks:      0,
+		},
+		{
+			name:           "missing destination before quoted line",
+			input:          "[foo]:\n\n\"hello\"\n",
+			wantParagraphs: 2,
+			wantLinks:      0,
+		},
+		{
+			name:           "unclosed angle bracket",
+			input:          "[foo]: <\n\n[foo]\n",
+			wantParagraphs: 2,
+			wantLinks:      0,
+		},
+		{
+			name:           "empty angle brackets",
+			input:          "[foo]: <>\n\n[foo]\n",
+			wantParagraphs: 1,
+			wantLinks:      1,
+		},
+		{
+			name:           "destination on next line",
+			input:          "[foo]:\nhttps://example.com\n\n[foo]\n",
+			wantParagraphs: 1,
+			wantLinks:      1,
+		},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			p := NewWithExtensions(CommonExtensions)
+			doc := p.Parse([]byte(c.input))
+			var paragraphs, links int
+			ast.WalkFunc(doc, func(n ast.Node, entering bool) ast.WalkStatus {
+				if !entering {
+					return ast.GoToNext
+				}
+				switch n.(type) {
+				case *ast.Paragraph:
+					paragraphs++
+				case *ast.Link:
+					links++
+				}
+				return ast.GoToNext
+			})
+			if paragraphs != c.wantParagraphs || links != c.wantLinks {
+				t.Errorf("got paragraphs=%d links=%d, want paragraphs=%d links=%d",
+					paragraphs, links, c.wantParagraphs, c.wantLinks)
+			}
+		})
+	}
+}
