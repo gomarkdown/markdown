@@ -1,10 +1,12 @@
 package ast
 
+import "slices"
+
 func removeNodeFromArray(a []Node, node Node) []Node {
 	n := len(a)
 	for i := 0; i < n; i++ {
 		if a[i] == node {
-			return append(a[:i], a[i+1:]...)
+			return slices.Delete(a, i, i+1)
 		}
 	}
 	return nil
@@ -44,6 +46,7 @@ func RemoveFromTree(n Node) {
 		if container := p.AsContainer(); container != nil {
 			// linkNodes above did all the relinking that the last child
 			// needs, so don't visit every other child in SetChildren.
+			children[last] = nil
 			container.Children = children[:last]
 			return
 		}
