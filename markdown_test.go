@@ -59,3 +59,10 @@ func TestNormalizeNewlines(t *testing.T) {
 
 	}
 }
+
+func TestByteOrderMark(t *testing.T) {
+	got := string(ToHTML([]byte("\ufeff# Title\n"), nil, nil))
+	if want := "<h1>Title</h1>\n"; got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
