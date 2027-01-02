@@ -112,3 +112,19 @@ func TestIssue274(t *testing.T) {
 			input, exp, got)
 	}
 }
+
+func TestTableDelimiterRequiresDash(t *testing.T) {
+	for _, input := range []string{
+		"| a | b |\n| : | : |\n| c | d |\n",
+		"| a | b |\n| :: | :: |\n| c | d |\n",
+		"| : | : |\n| a | b |\n",
+	} {
+		p := NewWithExtensions(CommonExtensions)
+		doc := p.Parse([]byte(input))
+		for _, child := range doc.GetChildren() {
+			if _, ok := child.(*ast.Table); ok {
+				t.Errorf("input %q was unexpectedly parsed as a Table", input)
+			}
+		}
+	}
+}

@@ -276,25 +276,21 @@ func (p *Parser) tableDelimiter(data []byte, i, colCount int) (size int, columns
 	}
 	i = textutil.SkipChar(data, i, ' ')
 
-	// each column header is of form: / *:?-+:? *|/ with # dashes + # colons >= 3
+	// each column header is of form: / *:?-+:? *|/
 	// and trailing | optional on last column
 	col := 0
 	n := len(data)
 	for i < n && data[i] != '\n' {
-		dashes := 0
-
 		if data[i] == ':' {
 			i++
 			columns[col] |= ast.TableAlignmentLeft
-			dashes++
 		}
 		j := textutil.SkipChar(data, i, '-')
-		dashes += j - i
+		dashes := j - i
 		i = j
 		if i < n && data[i] == ':' {
 			i++
 			columns[col] |= ast.TableAlignmentRight
-			dashes++
 		}
 		i = textutil.SkipChar(data, i, ' ')
 		if i == n {
