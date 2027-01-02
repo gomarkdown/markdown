@@ -261,3 +261,19 @@ func TestWalkVisitorWrapsNodes(t *testing.T) {
 		t.Errorf("visited %q, want %q", visited, "ac")
 	}
 }
+
+func TestRemoveFromTreeClearsUnusedChildren(t *testing.T) {
+	parent := &Document{}
+	first, second, third := &Paragraph{}, &Paragraph{}, &Paragraph{}
+	AppendChild(parent, first)
+	AppendChild(parent, second)
+	AppendChild(parent, third)
+
+	for _, child := range []Node{second, third, first} {
+		RemoveFromTree(child)
+		children := parent.GetChildren()
+		if tail := children[len(children):cap(children)]; len(tail) > 0 && tail[0] != nil {
+			t.Errorf("child slot %d still holds a node after removal", len(children))
+		}
+	}
+}
