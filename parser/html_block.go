@@ -332,6 +332,12 @@ func (p *Parser) htmlHr(data []byte, doRender bool) int {
 
 func (p *Parser) htmlFindTag(data []byte) (string, bool) {
 	i := textutil.SkipWhile(data, 0, IsAlnum)
+	if i == 0 || i >= len(data) {
+		return "", false
+	}
+	if data[i] != '>' && !IsSpace(data[i]) && !(data[i] == '/' && textutil.ByteAt(data, i+1, '>')) {
+		return "", false
+	}
 	key := string(data[:i])
 	if inStringSet(blockTags, key) || p.markdownInHTMLTag(key) {
 		return key, true
