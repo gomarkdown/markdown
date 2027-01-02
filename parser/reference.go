@@ -170,6 +170,9 @@ func scanLinkRef(data []byte, i int) (linkOffset, linkEnd, titleOffset, titleEnd
 	if linkEnd == 0 {
 		i = skipUntilAny(data, i, " \t\n\r")
 		linkEnd = i
+		if linkEnd == linkOffset {
+			return 0, 0, 0, 0, 0
+		}
 		if bracketed && linkEnd > linkOffset && data[linkEnd-1] == '>' {
 			linkEnd--
 		}
