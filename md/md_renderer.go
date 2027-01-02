@@ -1035,7 +1035,14 @@ func (r *Renderer) htmlSpan(w io.Writer, node *ast.HTMLSpan) {
 
 func (r *Renderer) htmlBlock(w io.Writer, node *ast.HTMLBlock) {
 	r.outs(w, "\n")
-	r.out(w, node.Literal)
+	literal := node.Literal
+	if bytes.HasPrefix(literal, []byte(" ")) {
+		if _, ok := ast.GetPrevNode(node).(*ast.List); ok {
+			// The indentation could make the block a part of the last list item.
+			literal = bytes.TrimLeft(literal, " ")
+		}
+	}
+	r.out(w, literal)
 	r.outs(w, "\n\n")
 }
 

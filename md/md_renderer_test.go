@@ -1605,6 +1605,21 @@ func TestRenderParagraphAfterReferenceDefinition(t *testing.T) {
 	testRendering(t, parser.NewCommonMark().Parse([]byte("[a]: /u\n[b]: /v\n\ntext\n")), "[a]: /u\n[b]: /v\n\ntext\n\n")
 }
 
+func TestRenderHTMLBlockAfterList(t *testing.T) {
+	tests := []struct{ input, want string }{
+		{"*   a\n\n  <!-- b -->\n", "* a\n\n\n<!-- b -->\n\n\n"},
+		{"1.  a\n\n   <div>\n   b\n   </div>\n", "1. a\n\n\n<div>\n   b\n   </div>\n\n\n"},
+		{"* a\n\n  <div>b</div>\n", "* a\n\n  <div>b</div>\n\n"},
+	}
+	for _, test := range tests {
+		doc := parser.NewCommonMark().Parse([]byte(test.input))
+		got := string(markdown.Render(doc, NewRenderer()))
+		if got != test.want {
+			t.Errorf("rendered %q as %q, want %q", test.input, got, test.want)
+		}
+	}
+}
+
 func TestRenderShortcutReferenceRoundTrip(t *testing.T) {
 	source := []byte("[ref]\n\n[ref]: /url/\n")
 	p := parser.NewWithExtensions(parser.CommonExtensions)
